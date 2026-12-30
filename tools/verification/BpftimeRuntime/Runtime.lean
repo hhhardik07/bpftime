@@ -11969,63 +11969,64 @@ def «sys_os_seed» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:217
+-- runtime/src/sys/os.rs:219
 def «sys_os_process_comm» : Body := ⟨[
-  ⟨"core::sync::atomic::load", [1, 57], "_4 = &PROCESS; _3 = &(*_4).comm_len; _5 = core::sync::atomic::Ordering::Acquire {  }; state = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::load<'157>(move _3, move _5) -> bb1 (unwind: bb57);"⟩,
-  ⟨"Switch", [2, 25], "_7 = copy state; _6 = move _7 == const 0usize; if move _6 -> bb2 else -> bb25;"⟩,
-  ⟨"core::sync::atomic::compare_exchange", [3, 57], "_12 = &PROCESS; _11 = &(*_12).comm_len; _13 = core::sync::atomic::Ordering::Acquire {  }; _14 = core::sync::atomic::Ordering::Acquire {  }; _10 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::compare_exchange<'162>(move _11, const 0usize, const 1usize, move _13, move _14) -> bb3 (unwind: bb57);"⟩,
-  ⟨"core::result::is_ok", [4, 57], "_9 = &_10; _8 = is_ok<'166, usize, usize>[{built_in impl Sized for usize}, {built_in impl Sized for usize}](move _9) -> bb4 (unwind: bb57);"⟩,
-  ⟨"Switch", [5, 24], "if move _8 -> bb5 else -> bb24;"⟩,
-  ⟨"sys::linux::readlink_exe", [6, 57], "tmp = [const 0u8; 4096usize]; _19 = &mut tmp; _18 = &mut (*_19); _17 = unsize_cast<&'171 mut [u8], 4096usize>(move _18); len = readlink_exe<'175>(move _17) -> bb6 (unwind: bb57);"⟩,
-  ⟨"core::ops::range::contains", [7, 57], "_125 = read bpftime_runtime::sys::os::process_comm::{promoted_const#1}<'176>; _22 = &(*_125); _24 = &len; _23 = &(*_24); _21 = core::ops::range::{Range<Idx>[TraitClause0]}::contains<'184, '185, usize, usize>[{built_in impl Sized for usize}, impl_PartialOrd_usize_for_usize, {built_in impl MetaSized for usize}, impl_PartialOrd_usize_for_usize, impl_PartialOrd_usize_for_usize](move _22, move _23) -> bb7 (unwind: bb57);"⟩,
-  ⟨"Switch", [8, 21], "if move _21 -> bb8 else -> bb21;"⟩,
-  ⟨"core::array::index", [9, 57], "_31 = &tmp; _33 = copy len; _32 = RangeTo { end: move _33 }; _30 = impl_Index_for_array::index<'194, u8, RangeTo<usize>[{built_in impl Sized for usize}], 4096usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _31, move _32) -> bb9 (unwind: bb57);"⟩,
-  ⟨"core::slice::rsplit", [10, 57], "_29 = &(*_30) with_metadata(read _30.metadata); _34 = bpftime_runtime::sys::os::process_comm::{closure} {  }; _28 = rsplit<'325, u8, bpftime_runtime::sys::os::process_comm::{closure}<'304>>[{built_in impl Sized for u8}, {built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure}<'304>}, for<'_0_1> {impl FnMut<(&'_1 u8,)> for bpftime_runtime::sys::os::process_comm::{closure}<'_0>}<'304, '309>](move _29, move _34) -> bb10 (unwind: bb57);"⟩,
-  ⟨"core::slice::iter::next", [11, 57], "_27 = &two-phase-mut _28; _26 = impl_Iterator_for_RSplit::next<'370, '393, u8, bpftime_runtime::sys::os::process_comm::{closure}<'371>>[{built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure}<'371>}, for<'_0_1> {impl FnMut<(&'_1 u8,)> for bpftime_runtime::sys::os::process_comm::{closure}<'_0>}<'371, '376>, {built_in impl Sized for u8}](move _27) -> bb11 (unwind: bb57);"⟩,
-  ⟨"core::option::unwrap_or", [12, 57], "_124 = read bpftime_runtime::sys::os::process_comm::{promoted_const}<'408>; _37 = &(*_124); _36 = &(*_37); _35 = unsize_cast<&'410 [u8], 0usize>(move _36); name = core::option::{Option<T>[TraitClause0]}::unwrap_or<&'421 [u8]>[{built_in impl Sized for &'421 [u8]}, {built_in impl Destruct for &'421 [u8]}](move _26, move _35) -> bb12 (unwind: bb57);"⟩,
-  ⟨"core::slice::len", [13, 57], "_40 = &(*name) with_metadata(read name.metadata); _39 = core::slice::{[T]}::len<'441, u8>[{built_in impl Sized for u8}](move _40) -> bb13 (unwind: bb57);"⟩,
-  ⟨"core::cmp::impls::min", [14, 57], "take_38 = impl_Ord_for_usize::min(move _39, const 256usize) -> bb14 (unwind: bb57);"⟩,
-  ⟨"core::array::index", [15, 57], "_46 = &PROCESS; _45 = &(*_46).comm; _48 = copy take_38; _47 = RangeTo { end: move _48 }; _44 = impl_Index_for_array::index<'473, Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}]]](move _45, move _47) -> bb15 (unwind: bb57);"⟩,
-  ⟨"core::slice::index::index", [16, 57], "_43 = &(*_44) with_metadata(read _44.metadata); _42 = &(*_43) with_metadata(read _43.metadata); _53 = &(*name) with_metadata(read name.metadata); _55 = copy take_38; _54 = RangeTo { end: move _55 }; _52 = impl_Index_for_slice::index<'484, u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]](move _53, move _54) -> bb16 (unwind: bb57);"⟩,
-  ⟨"sys::atomic::store_bytes", [17, 57], "_51 = &(*_52) with_metadata(read _52.metadata); _50 = &(*_51) with_metadata(read _51.metadata); _49 = Option::Some { _0: move _50 }; _41 = store_bytes<'498, '499>(move _42, move _49) -> bb17 (unwind: bb57);"⟩,
-  ⟨"core::intrinsics::add_with_overflow", [18, 20], "_56 = copy take_38; _57 = add_with_overflow<usize>[{built_in impl Sized for usize}, impl_Copy_for_usize](copy _56, const 2usize) -> bb18 (unwind: bb20);"⟩,
-  ⟨"Assert", [19, 57], "assert assert(move _57._1 == false) (overflow) -> bb19 (unwind: bb57);"⟩,
-  ⟨"Goto", [22], "_20 = move _57._0; goto bb22;"⟩,
+  ⟨"core::sync::atomic::load", [1, 58], "_4 = &PROCESS; _3 = &(*_4).comm_len; _5 = core::sync::atomic::Ordering::Acquire {  }; state = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::load<'162>(move _3, move _5) -> bb1 (unwind: bb58);"⟩,
+  ⟨"Switch", [2, 26], "_7 = copy state; _6 = move _7 == const 0usize; if move _6 -> bb2 else -> bb26;"⟩,
+  ⟨"core::sync::atomic::compare_exchange", [3, 58], "_12 = &PROCESS; _11 = &(*_12).comm_len; _13 = core::sync::atomic::Ordering::Acquire {  }; _14 = core::sync::atomic::Ordering::Acquire {  }; _10 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::compare_exchange<'167>(move _11, const 0usize, const 1usize, move _13, move _14) -> bb3 (unwind: bb58);"⟩,
+  ⟨"core::result::is_ok", [4, 58], "_9 = &_10; _8 = is_ok<'171, usize, usize>[{built_in impl Sized for usize}, {built_in impl Sized for usize}](move _9) -> bb4 (unwind: bb58);"⟩,
+  ⟨"Switch", [5, 25], "if move _8 -> bb5 else -> bb25;"⟩,
+  ⟨"core::cell::get", [6, 58], "// Only the CAS winner writes PATH before publishing comm_len. Keep the // path off the stack: callbacks may run on a small guarded stack. _19 = &PATH; _18 = &(*_19)._0; _17 = core::cell::{UnsafeCell<T>[TraitClause0]}::get<'180, [u8; 4097usize]>[{built_in impl MetaSized for [u8; 4097usize]}](move _18) -> bb6 (unwind: bb58);"⟩,
+  ⟨"sys::linux::readlink_exe", [7, 58], "_16 = &mut (*_17); tmp = &mut (*_16); _22 = &mut (*tmp); _21 = unsize_cast<&'181 mut [u8], 4097usize>(move _22); len = readlink_exe<'185>(move _21) -> bb7 (unwind: bb58);"⟩,
+  ⟨"core::ops::range::contains", [8, 58], "_128 = read bpftime_runtime::sys::os::process_comm::{promoted_const#1}<'186>; _25 = &(*_128); _27 = &len; _26 = &(*_27); _24 = core::ops::range::{Range<Idx>[TraitClause0]}::contains<'194, '195, usize, usize>[{built_in impl Sized for usize}, impl_PartialOrd_usize_for_usize, {built_in impl MetaSized for usize}, impl_PartialOrd_usize_for_usize, impl_PartialOrd_usize_for_usize](move _25, move _26) -> bb8 (unwind: bb58);"⟩,
+  ⟨"Switch", [9, 22], "if move _24 -> bb9 else -> bb22;"⟩,
+  ⟨"core::array::index", [10, 58], "_34 = &(*tmp); _36 = copy len; _35 = RangeTo { end: move _36 }; _33 = impl_Index_for_array::index<'299, u8, RangeTo<usize>[{built_in impl Sized for usize}], 4097usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _34, move _35) -> bb10 (unwind: bb58);"⟩,
+  ⟨"core::slice::rsplit", [11, 58], "_32 = &(*_33) with_metadata(read _33.metadata); _37 = bpftime_runtime::sys::os::process_comm::{closure} {  }; _31 = rsplit<'360, u8, bpftime_runtime::sys::os::process_comm::{closure}<'339>>[{built_in impl Sized for u8}, {built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure}<'339>}, for<'_0_1> {impl FnMut<(&'_1 u8,)> for bpftime_runtime::sys::os::process_comm::{closure}<'_0>}<'339, '344>](move _32, move _37) -> bb11 (unwind: bb58);"⟩,
+  ⟨"core::slice::iter::next", [12, 58], "_30 = &two-phase-mut _31; _29 = impl_Iterator_for_RSplit::next<'394, '417, u8, bpftime_runtime::sys::os::process_comm::{closure}<'395>>[{built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure}<'395>}, for<'_0_1> {impl FnMut<(&'_1 u8,)> for bpftime_runtime::sys::os::process_comm::{closure}<'_0>}<'395, '400>, {built_in impl Sized for u8}](move _30) -> bb12 (unwind: bb58);"⟩,
+  ⟨"core::option::unwrap_or", [13, 58], "_127 = read bpftime_runtime::sys::os::process_comm::{promoted_const}<'421>; _40 = &(*_127); _39 = &(*_40); _38 = unsize_cast<&'423 [u8], 0usize>(move _39); name = core::option::{Option<T>[TraitClause0]}::unwrap_or<&'434 [u8]>[{built_in impl Sized for &'434 [u8]}, {built_in impl Destruct for &'434 [u8]}](move _29, move _38) -> bb13 (unwind: bb58);"⟩,
+  ⟨"core::slice::len", [14, 58], "_43 = &(*name) with_metadata(read name.metadata); _42 = core::slice::{[T]}::len<'471, u8>[{built_in impl Sized for u8}](move _43) -> bb14 (unwind: bb58);"⟩,
+  ⟨"core::cmp::impls::min", [15, 58], "take_41 = impl_Ord_for_usize::min(move _42, const 256usize) -> bb15 (unwind: bb58);"⟩,
+  ⟨"core::array::index", [16, 58], "_49 = &PROCESS; _48 = &(*_49).comm; _51 = copy take_41; _50 = RangeTo { end: move _51 }; _47 = impl_Index_for_array::index<'490, Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}]]](move _48, move _50) -> bb16 (unwind: bb58);"⟩,
+  ⟨"core::slice::index::index", [17, 58], "_46 = &(*_47) with_metadata(read _47.metadata); _45 = &(*_46) with_metadata(read _46.metadata); _56 = &(*name) with_metadata(read name.metadata); _58 = copy take_41; _57 = RangeTo { end: move _58 }; _55 = impl_Index_for_slice::index<'494, u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]](move _56, move _57) -> bb17 (unwind: bb58);"⟩,
+  ⟨"sys::atomic::store_bytes", [18, 58], "_54 = &(*_55) with_metadata(read _55.metadata); _53 = &(*_54) with_metadata(read _54.metadata); _52 = Option::Some { _0: move _53 }; _44 = store_bytes<'508, '509>(move _45, move _52) -> bb18 (unwind: bb58);"⟩,
+  ⟨"core::intrinsics::add_with_overflow", [19, 21], "_59 = copy take_41; _60 = add_with_overflow<usize>[{built_in impl Sized for usize}, impl_Copy_for_usize](copy _59, const 2usize) -> bb19 (unwind: bb21);"⟩,
+  ⟨"Assert", [20, 58], "assert assert(move _60._1 == false) (overflow) -> bb20 (unwind: bb58);"⟩,
+  ⟨"Goto", [23], "_23 = move _60._0; goto bb23;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩,
-  ⟨"Goto", [22], "_20 = const 0usize; goto bb22;"⟩,
-  ⟨"core::sync::atomic::store", [23, 57], "state = move _20; _60 = &PROCESS; _59 = &(*_60).comm_len; _61 = copy state; _62 = core::sync::atomic::Ordering::Release {  }; _58 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::store<'330>(move _59, move _61, move _62) -> bb23 (unwind: bb57);"⟩,
+  ⟨"Goto", [23], "_23 = const 0usize; goto bb23;"⟩,
+  ⟨"core::sync::atomic::store", [24, 58], "state = move _23; _63 = &PROCESS; _62 = &(*_63).comm_len; _64 = copy state; _65 = core::sync::atomic::Ordering::Release {  }; _61 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::store<'365>(move _62, move _64, move _65) -> bb24 (unwind: bb58);"⟩,
+  ⟨"Goto", [32], "goto bb32;"⟩,
+  ⟨"Goto", [27], "goto bb27;"⟩,
+  ⟨"Goto", [27], "goto bb27;"⟩,
+  ⟨"Switch", [28, 30], "_67 = copy state; _66 = move _67 == const 0usize; if move _66 -> bb28 else -> bb30;"⟩,
+  ⟨"core::sync::atomic::load", [29, 58], "_70 = &PROCESS; _69 = &(*_70).comm_len; _71 = core::sync::atomic::Ordering::Acquire {  }; _68 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::load<'175>(move _69, move _71) -> bb29 (unwind: bb58);"⟩,
+  ⟨"Goto", [31], "state = move _68; goto bb31;"⟩,
   ⟨"Goto", [31], "goto bb31;"⟩,
-  ⟨"Goto", [26], "goto bb26;"⟩,
-  ⟨"Goto", [26], "goto bb26;"⟩,
-  ⟨"Switch", [27, 29], "_64 = copy state; _63 = move _64 == const 0usize; if move _63 -> bb27 else -> bb29;"⟩,
-  ⟨"core::sync::atomic::load", [28, 57], "_67 = &PROCESS; _66 = &(*_67).comm_len; _68 = core::sync::atomic::Ordering::Acquire {  }; _65 = core::sync::atomic::{Atomic<usize>[{built_in impl Sized for usize}, impl_AtomicPrimitive_for_usize]}::load<'170>(move _66, move _68) -> bb28 (unwind: bb57);"⟩,
-  ⟨"Goto", [30], "state = move _65; goto bb30;"⟩,
-  ⟨"Goto", [30], "goto bb30;"⟩,
-  ⟨"Goto", [31], "goto bb31;"⟩,
-  ⟨"Switch", [32, 43], "_70 = copy state; _69 = move _70 == const 1usize; if move _69 -> bb32 else -> bb43;"⟩,
-  ⟨"sys::os::procfs::proc_reader", [33, 57], "_74 = &bpftime_runtime::sys::os::process_comm::{promoted_const#4} with_metadata(const 16usize); _73 = &(*_74) with_metadata(read _74.metadata); _72 = proc_reader<'190>(move _73) -> bb33 (unwind: bb57);"⟩,
-  ⟨"core::option::map_or", [34, 41], "_76 = &uniq (*buf); _75 = bpftime_runtime::sys::os::process_comm::{closure#1} { _0: move _76 }; got = core::option::{Option<T>[TraitClause0]}::map_or<bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'234>, usize, bpftime_runtime::sys::os::process_comm::{closure#1}<'235, '236>>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'234>}, {built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure#1}<'235, '236>}, {impl FnOnce<(bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_>,)> for bpftime_runtime::sys::os::process_comm::{closure#1}<'_0, '_1>}<'235, '236>, {built_in impl Destruct for bpftime_runtime::sys::os::process_comm::{closure#1}<'235, '236>}, {built_in impl Destruct for usize}](move _72, const 0usize, move _75) -> bb34 (unwind: bb41);"⟩,
-  ⟨"core::array::index", [35, 57], "_78 = copy got; _77 = move _78 != const 0usize; _85 = &(*buf); _87 = copy got; _86 = RangeTo { end: move _87 }; _84 = impl_Index_for_array::index<'355, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _85, move _86) -> bb35 (unwind: bb57);"⟩,
-  ⟨"core::slice::strip_suffix", [36, 57], "_83 = &(*_84) with_metadata(read _84.metadata); _126 = [const 10u8]; _89 = &_126; _88 = &(*_89); _82 = strip_suffix<'401, '402, u8, [u8; 1usize]>[{built_in impl Sized for u8}, {built_in impl MetaSized for [u8; 1usize]}, impl_SlicePattern_for_array<u8, 1usize>[{built_in impl Sized for u8}], impl_PartialEq_u8_for_u8](move _83, move _88) -> bb36 (unwind: bb57);"⟩,
-  ⟨"core::array::index", [37, 57], "_93 = &(*buf); _95 = copy got; _94 = RangeTo { end: move _95 }; _92 = impl_Index_for_array::index<'438, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _93, move _94) -> bb37 (unwind: bb57);"⟩,
-  ⟨"core::option::unwrap_or", [38, 57], "_91 = &(*_92) with_metadata(read _92.metadata); _90 = &(*_91) with_metadata(read _91.metadata); _81 = core::option::{Option<T>[TraitClause0]}::unwrap_or<&'442 [u8]>[{built_in impl Sized for &'442 [u8]}, {built_in impl Destruct for &'442 [u8]}](move _82, move _90) -> bb38 (unwind: bb57);"⟩,
-  ⟨"core::slice::len", [39, 57], "_80 = &(*_81) with_metadata(read _81.metadata); _79 = core::slice::{[T]}::len<'464, u8>[{built_in impl Sized for u8}](move _80) -> bb39 (unwind: bb57);"⟩,
-  ⟨"core::bool::then_some", [40, 57], "_0 = then_some<usize>[{built_in impl Sized for usize}, {built_in impl Destruct for usize}](move _77, move _79) -> bb40 (unwind: bb57);"⟩,
-  ⟨"Goto", [54], "goto bb54;"⟩,
-  ⟨"Drop", [57, 42], "conditional_drop[impl_Destruct_for_Option::drop_glue<'351, bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'344>>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'344>}]] _72 -> bb57 (unwind: bb42);"⟩,
-  ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩,
-  ⟨"core::num::checked_sub", [44, 57], "_100 = copy state; _99 = core::num::{usize}::checked_sub(move _100, const 2usize) -> bb44 (unwind: bb57);"⟩,
-  ⟨"core::option::branch", [45, 57], "_98 = impl_Try_for_Option::branch<usize>[{built_in impl Sized for usize}](move _99) -> bb45 (unwind: bb57);"⟩,
-  ⟨"Switch", [46, 52, 56], "_101 = @discriminant(_98); switch move _101 -> 0isize: bb46, 1isize: bb52, otherwise: bb56;"⟩,
-  ⟨"core::slice::len", [47, 57], "val = copy (_98 as variant ControlFlow::Continue)._0; _97 = copy val; _107 = &(*buf); _106 = unsize_cast<&'403 [u8], 256usize>(move _107); _105 = core::slice::{[T]}::len<'407, u8>[{built_in impl Sized for u8}](move _106) -> bb47 (unwind: bb57);"⟩,
-  ⟨"core::cmp::impls::min", [48, 57], "take_96 = impl_Ord_for_usize::min(move _97, move _105) -> bb48 (unwind: bb57);"⟩,
-  ⟨"core::array::index", [49, 57], "_114 = &PROCESS; _113 = &(*_114).comm; _116 = copy take_96; _115 = RangeTo { end: move _116 }; _112 = impl_Index_for_array::index<'461, Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}]]](move _113, move _115) -> bb49 (unwind: bb57);"⟩,
-  ⟨"core::array::index_mut", [50, 57], "_111 = &(*_112) with_metadata(read _112.metadata); _110 = &(*_111) with_metadata(read _111.metadata); _109 = Input::Shared { _0: move _110 }; _120 = &mut (*buf); _122 = copy take_96; _121 = RangeTo { end: move _122 }; _119 = impl_IndexMut_for_array::index_mut<'469, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_IndexMut_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _120, move _121) -> bb50 (unwind: bb57);"⟩,
-  ⟨"sys::atomic::read", [51, 57], "_118 = &mut (*_119) with_metadata(read _119.metadata); _117 = &two-phase-mut (*_118) with_metadata(read _118.metadata); _108 = bpftime_runtime::sys::atomic::{Input<'a>}::read<'476, '480>(move _109, const 0usize, move _117) -> bb51 (unwind: bb57);"⟩,
-  ⟨"Goto", [55], "_123 = copy take_96; _0 = Option::Some { _0: move _123 }; goto bb55;"⟩,
-  ⟨"core::option::from_residual", [53, 57], "residual = copy (_98 as variant ControlFlow::Break)._0; _103 = copy residual; _0 = impl_FromResidual_Option_for_Option::from_residual<usize>[{built_in impl Sized for usize}](move _103) -> bb53 (unwind: bb57);"⟩,
-  ⟨"Goto", [54], "goto bb54;"⟩,
+  ⟨"Goto", [32], "goto bb32;"⟩,
+  ⟨"Switch", [33, 44], "_73 = copy state; _72 = move _73 == const 1usize; if move _72 -> bb33 else -> bb44;"⟩,
+  ⟨"sys::os::procfs::proc_reader", [34, 58], "_77 = &bpftime_runtime::sys::os::process_comm::{promoted_const#4} with_metadata(const 16usize); _76 = &(*_77) with_metadata(read _77.metadata); _75 = proc_reader<'200>(move _76) -> bb34 (unwind: bb58);"⟩,
+  ⟨"core::option::map_or", [35, 42], "_79 = &uniq (*buf); _78 = bpftime_runtime::sys::os::process_comm::{closure#1} { _0: move _79 }; got = core::option::{Option<T>[TraitClause0]}::map_or<bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'240>, usize, bpftime_runtime::sys::os::process_comm::{closure#1}<'241, '242>>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'240>}, {built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::sys::os::process_comm::{closure#1}<'241, '242>}, {impl FnOnce<(bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_>,)> for bpftime_runtime::sys::os::process_comm::{closure#1}<'_0, '_1>}<'241, '242>, {built_in impl Destruct for bpftime_runtime::sys::os::process_comm::{closure#1}<'241, '242>}, {built_in impl Destruct for usize}](move _75, const 0usize, move _78) -> bb35 (unwind: bb42);"⟩,
+  ⟨"core::array::index", [36, 58], "_81 = copy got; _80 = move _81 != const 0usize; _88 = &(*buf); _90 = copy got; _89 = RangeTo { end: move _90 }; _87 = impl_Index_for_array::index<'324, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _88, move _89) -> bb36 (unwind: bb58);"⟩,
+  ⟨"core::slice::strip_suffix", [37, 58], "_86 = &(*_87) with_metadata(read _87.metadata); _129 = [const 10u8]; _92 = &_129; _91 = &(*_92); _85 = strip_suffix<'373, '374, u8, [u8; 1usize]>[{built_in impl Sized for u8}, {built_in impl MetaSized for [u8; 1usize]}, impl_SlicePattern_for_array<u8, 1usize>[{built_in impl Sized for u8}], impl_PartialEq_u8_for_u8](move _86, move _91) -> bb37 (unwind: bb58);"⟩,
+  ⟨"core::array::index", [38, 58], "_96 = &(*buf); _98 = copy got; _97 = RangeTo { end: move _98 }; _95 = impl_Index_for_array::index<'420, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _96, move _97) -> bb38 (unwind: bb58);"⟩,
+  ⟨"core::option::unwrap_or", [39, 58], "_94 = &(*_95) with_metadata(read _95.metadata); _93 = &(*_94) with_metadata(read _94.metadata); _84 = core::option::{Option<T>[TraitClause0]}::unwrap_or<&'449 [u8]>[{built_in impl Sized for &'449 [u8]}, {built_in impl Destruct for &'449 [u8]}](move _85, move _93) -> bb39 (unwind: bb58);"⟩,
+  ⟨"core::slice::len", [40, 58], "_83 = &(*_84) with_metadata(read _84.metadata); _82 = core::slice::{[T]}::len<'474, u8>[{built_in impl Sized for u8}](move _83) -> bb40 (unwind: bb58);"⟩,
+  ⟨"core::bool::then_some", [41, 58], "_0 = then_some<usize>[{built_in impl Sized for usize}, {built_in impl Destruct for usize}](move _80, move _82) -> bb41 (unwind: bb58);"⟩,
   ⟨"Goto", [55], "goto bb55;"⟩,
+  ⟨"Drop", [58, 43], "conditional_drop[impl_Destruct_for_Option::drop_glue<'320, bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'313>>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'313>}]] _75 -> bb58 (unwind: bb43);"⟩,
+  ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩,
+  ⟨"core::num::checked_sub", [45, 58], "_103 = copy state; _102 = core::num::{usize}::checked_sub(move _103, const 2usize) -> bb45 (unwind: bb58);"⟩,
+  ⟨"core::option::branch", [46, 58], "_101 = impl_Try_for_Option::branch<usize>[{built_in impl Sized for usize}](move _102) -> bb46 (unwind: bb58);"⟩,
+  ⟨"Switch", [47, 53, 57], "_104 = @discriminant(_101); switch move _104 -> 0isize: bb47, 1isize: bb53, otherwise: bb57;"⟩,
+  ⟨"core::slice::len", [48, 58], "val = copy (_101 as variant ControlFlow::Continue)._0; _100 = copy val; _110 = &(*buf); _109 = unsize_cast<&'375 [u8], 256usize>(move _110); _108 = core::slice::{[T]}::len<'379, u8>[{built_in impl Sized for u8}](move _109) -> bb48 (unwind: bb58);"⟩,
+  ⟨"core::cmp::impls::min", [49, 58], "take_99 = impl_Ord_for_usize::min(move _100, move _108) -> bb49 (unwind: bb58);"⟩,
+  ⟨"core::array::index", [50, 58], "_117 = &PROCESS; _116 = &(*_117).comm; _119 = copy take_99; _118 = RangeTo { end: move _119 }; _115 = impl_Index_for_array::index<'468, Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_Index_for_slice<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8], RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}]]](move _116, move _118) -> bb50 (unwind: bb58);"⟩,
+  ⟨"core::array::index_mut", [51, 58], "_114 = &(*_115) with_metadata(read _115.metadata); _113 = &(*_114) with_metadata(read _114.metadata); _112 = Input::Shared { _0: move _113 }; _123 = &mut (*buf); _125 = copy take_99; _124 = RangeTo { end: move _125 }; _122 = impl_IndexMut_for_array::index_mut<'479, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_IndexMut_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _123, move _124) -> bb51 (unwind: bb58);"⟩,
+  ⟨"sys::atomic::read", [52, 58], "_121 = &mut (*_122) with_metadata(read _122.metadata); _120 = &two-phase-mut (*_121) with_metadata(read _121.metadata); _111 = bpftime_runtime::sys::atomic::{Input<'a>}::read<'482, '486>(move _112, const 0usize, move _120) -> bb52 (unwind: bb58);"⟩,
+  ⟨"Goto", [56], "_126 = copy take_99; _0 = Option::Some { _0: move _126 }; goto bb56;"⟩,
+  ⟨"core::option::from_residual", [54, 58], "residual = copy (_101 as variant ControlFlow::Break)._0; _106 = copy residual; _0 = impl_FromResidual_Option_for_Option::from_residual<usize>[{built_in impl Sized for usize}](move _106) -> bb54 (unwind: bb58);"⟩,
+  ⟨"Goto", [55], "goto bb55;"⟩,
+  ⟨"Goto", [56], "goto bb56;"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
@@ -13802,7 +13803,7 @@ def «shm_segment_entry» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:276
+-- runtime/src/sys/os.rs:280
 def «sys_os_procfs_pid_namespace» : Body := ⟨[
   ⟨"sys::os::procfs::cached", [1, 2], "_3 = &PROCESS; _2 = &(*_3).ino; _1 = &(*_2); _4 = bpftime_runtime::sys::os::procfs::pid_namespace::{closure} {  }; _0 = cached<'9, bpftime_runtime::sys::os::procfs::pid_namespace::{closure}>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::pid_namespace::{closure}}, {impl FnOnce<()> for bpftime_runtime::sys::os::procfs::pid_namespace::{closure}}](move _1, move _4) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "// Publish dev before ino so a failed lookup never overwrites a live device. return;"⟩,
@@ -13965,7 +13966,7 @@ def «helper_algorithms_TLS_SET» : Body := ⟨[
 def «helper_algorithms_STUB_SIZE» : Body := ⟨[
   ⟨"Return", [], "_0 = const 128usize; return;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:254
+-- runtime/src/sys/os.rs:258
 def «sys_os_procfs_proc_reader» : Body := ⟨[
   ⟨"sys::linux::open", [1, 19], "// Avoid libc cancellation points while holding an async slot. _5 = &(*path) with_metadata(read path.metadata); _4 = bpftime_runtime::sys::linux::{OwnedFd}::open<'11>(move _5, read O_NONBLOCK) -> bb1 (unwind: bb19);"⟩,
   ⟨"core::option::branch", [2, 17], "_3 = impl_Try_for_Option::branch<OwnedFd>[{built_in impl Sized for OwnedFd}](move _4) -> bb2 (unwind: bb17);"⟩,
@@ -13988,7 +13989,7 @@ def «sys_os_procfs_proc_reader» : Body := ⟨[
   ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:269
+-- runtime/src/sys/os.rs:273
 def «sys_os_procfs_cached» : Body := ⟨[
   ⟨"core::sync::atomic::load", [1, 10], "_4 = &(*slot); _5 = core::sync::atomic::Ordering::Acquire {  }; old = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'7>(move _4, move _5) -> bb1 (unwind: bb10);"⟩,
   ⟨"Switch", [2, 3], "_7 = copy old; _6 = move _7 != const 0u64; if move _6 -> bb2 else -> bb3;"⟩,
@@ -14004,7 +14005,7 @@ def «sys_os_procfs_cached» : Body := ⟨[
   ⟨"UnwindResume", [], "unwind_continue;"⟩,
   ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:259
+-- runtime/src/sys/os.rs:263
 def «sys_os_procfs_proc_bytes» : Body := ⟨[
   ⟨"sys::os::procfs::proc_reader", [1, 28], "_9 = &(*path) with_metadata(read path.metadata); _8 = proc_reader<'64>(move _9) -> bb1 (unwind: bb28);"⟩,
   ⟨"core::option::branch", [2, 26], "_7 = impl_Try_for_Option::branch<bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'73>>[{built_in impl Sized for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'73>}](move _8) -> bb2 (unwind: bb26);"⟩,
@@ -20711,6 +20712,12 @@ def «sys_lock_new» : Body := ⟨[
 def «sys_os_VDSO» : Body := ⟨[
   ⟨"Return", [], "_0 = const [Atomic { 0: UnsafeCell { 0: Align8 { 0: 0usize } } }; 2usize]; return;"⟩], by decide +kernel⟩
 
+-- runtime/src/sys/os.rs:217
+def «sys_os_PATH» : Body := ⟨[
+  ⟨"sys::lock::new", [1, 2], "_1 = [const 0u8; 4097usize]; _0 = bpftime_runtime::sys::lock::{Bss<T>[TraitClause0]}::new<[u8; 4097usize]>[{built_in impl Sized for [u8; 4097usize]}](move _1) -> bb1 (unwind: bb2);"⟩,
+  ⟨"Return", [], "return;"⟩,
+  ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
+
 -- runtime/src/sys/platform.rs:11
 def «sys_platform_LEASE_EXHAUSTED» : Body := ⟨[
   ⟨"Return", [], "_0 = const -3i32; return;"⟩], by decide +kernel⟩
@@ -22827,7 +22834,7 @@ def «helper_probe_get_stackid_call_once» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:257
+-- runtime/src/sys/os.rs:261
 def «sys_os_procfs_proc_reader_call» : Body := ⟨[
   ⟨"sys::linux::read", [1, 2], "buf = noretag move tupled_args._0; _4 = &(*_1)._0; _5 = &two-phase-mut (*buf) with_metadata(read buf.metadata); _0 = bpftime_runtime::sys::linux::{OwnedFd}::read<'13, '14>(move _4, move _5) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
@@ -22864,13 +22871,13 @@ def «helper_identity_stack_range_call_mut» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:257
+-- runtime/src/sys/os.rs:261
 def «sys_os_procfs_proc_reader_call_mut» : Body := ⟨[
   ⟨"sys::os::procfs::proc_reader::call", [1, 2], "_3 = &(*state); _0 = {impl Fn<(&'_1 mut [u8],)> for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_0>}::call<'_0, '_1, '2>(move _3, move args) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:257
+-- runtime/src/sys/os.rs:261
 def «sys_os_procfs_proc_reader_Closure_DropGlue» : Body := ⟨[
   ⟨"Drop", [1, 2], "drop[impl_Destruct_for_OwnedFd::drop_glue<'2>] (*_1)._0 -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "_0 = (); return;"⟩,
@@ -22893,7 +22900,7 @@ def «helper_identity_field_call_mut_2» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:261
+-- runtime/src/sys/os.rs:265
 def «sys_os_procfs_proc_bytes_call_mut» : Body := ⟨[
   ⟨"core::ops::range::is_empty", [1, 15], "_4 = &(*_1)._0; _3 = core::ops::range::{Range<Idx>[TraitClause0]}::is_empty<'37, usize>[{built_in impl Sized for usize}, impl_PartialOrd_usize_for_usize, impl_PartialOrd_usize_for_usize](move _4) -> bb1 (unwind: bb15);"⟩,
   ⟨"Switch", [2, 4], "if move _3 -> bb2 else -> bb4;"⟩,
@@ -25445,11 +25452,11 @@ def «sys_os_seed_SEQ» : Body := ⟨[
 def «sys_os_seed_STEP» : Body := ⟨[
   ⟨"Return", [], "_0 = const 11400714819323198485u64; return;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:229
+-- runtime/src/sys/os.rs:233
 def «sys_os_process_comm_call_mut» : Body := ⟨[
   ⟨"Return", [], "_3 = noretag move tupled_args._0; ch = copy (*_3); _5 = copy ch; _0 = move _5 == const 47u8; return;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:241
+-- runtime/src/sys/os.rs:245
 def «sys_os_process_comm_call_once» : Body := ⟨[
   ⟨"core::array::index_mut", [1, 4], "rd = noretag move tupled_args._0; _4 = &mut rd; _9 = &mut (*_1._0); _10 = RangeTo { end: const 31usize }; _8 = impl_IndexMut_for_array::index_mut<'19, u8, RangeTo<usize>[{built_in impl Sized for usize}], 256usize>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_IndexMut_for_slice<u8, RangeTo<usize>[{built_in impl Sized for usize}]>[{built_in impl Sized for u8}, {built_in impl Sized for RangeTo<usize>[{built_in impl Sized for usize}]}, impl_SliceIndex_slice_for_RangeTo_usize<u8>[{built_in impl Sized for u8}]]](move _9, move _10) -> bb1 (unwind: bb4);"⟩,
   ⟨"sys::os::procfs::proc_reader::call_mut", [2, 4], "_7 = &mut (*_8) with_metadata(read _8.metadata); _6 = &two-phase-mut (*_7) with_metadata(read _7.metadata); _5 = (move _6,); _0 = {impl FnMut<(&'_1 mut [u8],)> for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_0>}::call_mut<'32, '33, '44>(move _4, move _5) -> bb2 (unwind: bb4);"⟩,
@@ -25459,11 +25466,11 @@ def «sys_os_process_comm_call_once» : Body := ⟨[
   ⟨"UnwindResume", [], "unwind_continue;"⟩,
   ⟨"UnwindTerminate", [], "unwind_terminate(in_cleanup);"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:228
+-- runtime/src/sys/os.rs:232
 def «sys_os_process_comm_PromotedConst1» : Body := ⟨[
   ⟨"Return", [], "_1 = Range { start: const 1usize, end: const 4096usize }; _0 = &_1; return;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:229
+-- runtime/src/sys/os.rs:233
 def «sys_os_process_comm_PromotedConst» : Body := ⟨[
   ⟨"Return", [], "_1 = []; _0 = &_1; return;"⟩], by decide +kernel⟩
 
@@ -26188,7 +26195,7 @@ def «shm_segment_entry_call_once» : Body := ⟨[
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:277
+-- runtime/src/sys/os.rs:281
 def «sys_os_procfs_pid_namespace_call_once» : Body := ⟨[
   ⟨"sys::linux::stat", [1, 14], "// Publish dev before ino so a failed lookup never overwrites a live device. _8 = cast<i32>(read AT_FDCWD); _10 = &bpftime_runtime::sys::os::procfs::pid_namespace::{impl FnOnce<()> for bpftime_runtime::sys::os::procfs::pid_namespace::{closure}}::call_once::{promoted_const} with_metadata(const 18usize); _9 = &(*_10) with_metadata(read _10.metadata); _7 = stat<'11>(move _8, move _9) -> bb1 (unwind: bb14);"⟩,
   ⟨"core::option::branch", [2, 14], "_6 = impl_Try_for_Option::branch<[u64; 6usize]>[{built_in impl Sized for [u64; 6usize]}](move _7) -> bb2 (unwind: bb14);"⟩,
@@ -26416,7 +26423,7 @@ def «helper_probe_get_stackid_call_mut» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UnwindResume", [], "unwind_continue;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:257
+-- runtime/src/sys/os.rs:261
 def «sys_os_procfs_proc_reader_call_once» : Body := ⟨[
   ⟨"sys::os::procfs::proc_reader::call_mut", [1, 4], "_3 = &mut _1; _0 = {impl FnMut<(&'_1 mut [u8],)> for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_0>}::call_mut<'_0, '_1, '20>(move _3, move _2) -> bb1 (unwind: bb4);"⟩,
   ⟨"Drop", [2, 3], "drop[{impl Destruct for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_0>}::drop_glue<'_0, '23>] _1 -> bb2 (unwind: bb3);"⟩,
@@ -26442,7 +26449,7 @@ def «helper_identity_field_call_once_2» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:261
+-- runtime/src/sys/os.rs:265
 def «sys_os_procfs_proc_bytes_call_once» : Body := ⟨[
   ⟨"sys::os::procfs::proc_bytes::call_mut", [1, 4], "_3 = &mut _1; _0 = {impl FnMut<()> for bpftime_runtime::sys::os::procfs::proc_bytes::{closure}<'_0, N>}::call_mut<'_0, '8, N>(move _3, move _2) -> bb1 (unwind: bb4);"⟩,
   ⟨"Drop", [2, 3], "drop[{impl Destruct for bpftime_runtime::sys::os::procfs::proc_bytes::{closure}<'_0, N>}::drop_glue<'_0, '11, N>] _1 -> bb2 (unwind: bb3);"⟩,
@@ -26462,7 +26469,7 @@ def «helper_identity_read_cgroup_call_once_2» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:261
+-- runtime/src/sys/os.rs:265
 def «sys_os_procfs_proc_bytes_Closure_DropGlue» : Body := ⟨[
   ⟨"Drop", [1, 2], "drop[{impl Destruct for bpftime_runtime::sys::os::procfs::proc_reader::{closure}<'_0>}::drop_glue<'4, '5>] (*_1)._1 -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "_0 = (); return;"⟩,
@@ -28149,7 +28156,7 @@ def «sys_os_probe_read_cstr_into_call_once» : Body := ⟨[
   ⟨"Return", [], "return;"⟩,
   ⟨"UndefinedBehavior", [], "undefined_behavior;"⟩], by decide +kernel⟩
 
--- runtime/src/sys/os.rs:229
+-- runtime/src/sys/os.rs:233
 def «sys_os_process_comm_call_once_2» : Body := ⟨[
   ⟨"sys::os::process_comm::call_mut", [1, 2], "_3 = &mut _1; _0 = {impl FnMut<(&'_1 u8,)> for bpftime_runtime::sys::os::process_comm::{closure}<'_0>}::call_mut<'_0, '_1, '19>(move _3, move _2) -> bb1 (unwind: bb2);"⟩,
   ⟨"Return", [], "return;"⟩,
