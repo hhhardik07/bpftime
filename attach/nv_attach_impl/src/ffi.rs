@@ -129,6 +129,20 @@ fn ptr<T, U>(val: &[T]) -> NonNull<U> {
     NonNull::from(val).cast()
 }
 // CUDA out parameters are meaningful only when the driver returns CUDA_SUCCESS (0).
+// Rust-ABI senders for the safe extern "C" CUDA queries (clippy suggests passing the extern
+// fn directly, which does not implement FnOnce).
+pub(crate) fn cuda_device_count(out: &mut i32) -> i32 {
+    cuDeviceGetCount(out)
+}
+pub(crate) fn cuda_current_device(out: &mut i32) -> i32 {
+    cuCtxGetDevice(out)
+}
+pub(crate) fn cuda_current_context(out: &mut usize) -> i32 {
+    cuCtxGetCurrent(out)
+}
+pub(crate) fn cuda_last_error() -> i32 {
+    cudaGetLastError()
+}
 pub(crate) fn output<T: Default>(query: impl FnOnce(&mut T) -> i32) -> Option<T> {
     let mut value = T::default();
     (query(&mut value) == 0).then_some(value)
@@ -209,7 +223,7 @@ fn driver_dev_ptr(host: usize) -> u64 {
 pub(crate) struct CudaCtx(usize);
 impl CudaCtx {
     pub(crate) fn current() -> Option<Self> {
-        handle(|out| cuCtxGetCurrent(out)).map(Self)
+        handle(cuda_current_context).map(Self)
     }
     pub(crate) fn open(dev: i32, primary: bool) -> Option<Self> {
         handle(|out| match primary {
@@ -442,7 +456,7 @@ pub(crate) fn shm_pin(register: bool) -> Option<usize> {
     (0..len)
         .step_by(4096)
         .for_each(|off| _ = unsafe { base.add(off).read_volatile() });
-    (cudaSetDeviceFlags(8) == 708).then(|| cudaGetLastError());
+    (cudaSetDeviceFlags(8) == 708).then(cuda_last_error);
     let ok = unsafe { cudaHostRegister(addr, len, 3) == 0 };
     ok.then(|| host_dev_ptr(addr) as usize)
         .or_else(|| (cudaGetLastError(), None).1)

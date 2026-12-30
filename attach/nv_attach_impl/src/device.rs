@@ -66,7 +66,7 @@ impl View {
         if view.buf.is_none() && !per_thread {
             view.ctx = None;
             let pref = preferred_device();
-            let count = output(|out| cuDeviceGetCount(out)).unwrap_or(0).max(1);
+            let count = output(cuda_device_count).unwrap_or(0).max(1);
             let rest = (0..count).filter(|&idx| Some(idx) != pref);
             for (dev, ctx) in pref.into_iter().chain(rest).filter_map(primary) {
                 if let Some(buf) = CudaCtx::set(Some(ctx)).then(open).flatten() {
@@ -224,7 +224,7 @@ pub(crate) fn map_context() {
 
 // CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR (75) and MINOR (76).
 pub(crate) fn compute_capability() -> Option<i32> {
-    let dev = output(|out| cuCtxGetDevice(out)).or_else(dev0)?;
+    let dev = output(cuda_current_device).or_else(dev0)?;
     let attr = |key| output(|out| cuDeviceGetAttribute(out, key, dev));
     Some(10 * attr(75)? + attr(76)?)
 }
