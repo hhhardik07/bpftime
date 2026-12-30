@@ -214,6 +214,8 @@ pub(crate) fn process_comm(buf: &mut [u8; 256]) -> Option<usize> {
     Some(take)
 }
 #[cfg(target_os = "linux")]
+static PATH: super::lock::Bss<[u8; 4097]> = super::lock::Bss::new([0; 4097]);
+#[cfg(target_os = "linux")]
 pub(crate) fn process_comm(buf: &mut [u8; 256]) -> Option<usize> {
     use core::sync::atomic::Ordering::{Acquire, Release};
     let mut state = PROCESS.comm_len.load(Acquire);
@@ -223,8 +225,10 @@ pub(crate) fn process_comm(buf: &mut [u8; 256]) -> Option<usize> {
             .compare_exchange(0, 1, Acquire, Acquire)
             .is_ok()
     {
-        let mut tmp = [0u8; 4096];
-        let len = linux::readlink_exe(&mut tmp);
+        // Only the CAS winner writes PATH before publishing comm_len. Keep the
+        // path off the stack: callbacks may run on a small guarded stack.
+        let tmp = unsafe { &mut *PATH.0.get() };
+        let len = linux::readlink_exe(tmp);
         state = if (1..4096).contains(&len) {
             let name = tmp[..len].rsplit(|&ch| ch == b'/').next().unwrap_or(&[]);
             let take = name.len().min(256);
