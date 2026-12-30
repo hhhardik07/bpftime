@@ -159,11 +159,8 @@ pub(crate) fn decode(addr: usize) -> Result<(Instruction, [i32; 2]), i32> {
     let (prot, limit) = maps::readable(addr, 4, maps::reader()).ok_or(-EIO)?;
     let bad = addr == 0 || !addr.is_multiple_of(arch::ALIGN);
     return_if!(bad, Err(-EOPNOTSUPP));
-    let (mut buf, avail) = ([0u8; 4], limit.min(4));
-    let ok = bpftime_runtime::copy_into(&mut buf[..avail], addr) == 0;
-    return_if!(!ok, Err(-EIO));
-    let insn = arch::instruction(avail, |idx| buf[idx]).ok_or(-EOPNOTSUPP)?;
-    Ok((insn, prot))
+    let byte = |idx| unsafe { ((addr + idx) as *const u8).read() };
+    Ok((arch::instruction(limit, byte).ok_or(-EOPNOTSUPP)?, prot))
 }
 
 #[test]

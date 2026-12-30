@@ -207,7 +207,7 @@ mod ptrace_x86 {
         }
     }
     fn raw_pt(pid: i32, op: i32, addr: usize, dat: usize) -> i64 {
-        unsafe { syscall(SYS_PTRACE as i64, op as i64, pid as i64, addr, dat) }
+        unsafe { syscall(SYS_PTRACE, op as i64, pid as i64, addr, dat) }
     }
     pub fn pt(pid: i32, op: i32, addr: usize, dat: usize) -> bool {
         const OPS: [i32; 4] = [PTRACE_TRACEME, PTRACE_POKEDATA, PTRACE_CONT, PTRACE_DETACH];

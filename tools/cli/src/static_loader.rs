@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 //! Linux x86-64 startup for the launcher's own static child (no PT_INTERP).
 use super::*;
-use bpftime_runtime::{elf, sys::abi::*};
+use bpftime_runtime::elf;
 use bpftimetool::ffi::*;
 use std::{io::Read, result::Result, sync::atomic::Ordering};
 

@@ -740,7 +740,7 @@ fn aot_host() {
 
     // Inspect the AOT ELF published by syscall-server for `fd`.
     let hdr_cell = shm::segment::mapped().unwrap().slot(fd).unwrap();
-    let hdr = unsafe { &mut *hdr_cell.get() };
+    let hdr = unsafe { (&mut *hdr_cell.get()).assume_init_mut() };
     let elf_ptr = object_slice(hdr).expect("aot object").ptr();
     assert!(hdr.aot_len > 64 && !elf_ptr.is_null());
     assert_eq!(
