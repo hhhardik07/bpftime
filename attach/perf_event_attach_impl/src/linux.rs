@@ -4,7 +4,7 @@
 //! Pure-safe scheduling/reconciliation and `/proc`/TLS/unwind helpers live in
 //! `#![forbid(unsafe_code)]` submodules.
 
-use bpftime_runtime::sys::abi::{PROT_READ, PROT_WRITE};
+use bpftime_runtime::sys::abi::{PERF_FLAG_FD_CLOEXEC, PROT_READ, PROT_WRITE};
 use bpftime_runtime::*;
 pub use bpftime_runtime::{linux, linux as sys, sys::raw};
 use core::{ffi::c_char, marker::PhantomData, ptr, sync::atomic::Ordering::*, sync::atomic::*};
@@ -26,7 +26,7 @@ fn nonzero<T: From<u8> + Eq>(value: T, default: T) -> T {
     value
 }
 
-fn run_sample<T>(fd: i32, ticket: u64, mut sample: PerfSample, comm: &Comm, data: &mut [T]) {
+fn run_sample(fd: i32, ticket: u64, mut sample: PerfSample, comm: &Comm, data: &mut [u8]) {
     (comm[0] != 0).then(|| sample.comm = comm.as_ptr());
     unsafe { exec_sample(fd, ticket, &sample, data) };
 }
@@ -136,10 +136,6 @@ impl Sampler {
     }
 }
 
-pub mod os {
-    pub use bpftime_runtime::linux::vm_read as copy;
-}
-
 // Private collector tables retain capacity between scans. Mapping failure
 // skips the new item without losing live descriptors or existing samples.
 // All-zero EMPTY keeps static Sampler in .bss NOBITS (zero .data bytes).
@@ -209,8 +205,9 @@ impl<T: Default> Table<T> {
 // perf_event_attr v3 through clockid. IP, TID, TIME, REGS_USER, STACK_USER.
 fn open_event(tid: i32, [cfg, rate, kind, fl, reg, sz]: [u64; 6]) -> Result<OwnedFd, i32> {
     let attr = [1 | (96 << 32), cfg, rate, kind, 0, fl, 0, 0, 0, 0, reg, sz];
+    let fl = PERF_FLAG_FD_CLOEXEC;
     // SAFETY: `attr` is a complete 96-byte `perf_event_attr` v3 layout.
-    let fd = unsafe { sys!(SYS_PERF_EVENT_OPEN, attr.as_ptr(), tid, -1i32, -1i32, 8) };
+    let fd = unsafe { sys!(SYS_PERF_EVENT_OPEN, attr.as_ptr(), tid, -1i32, -1i32, fl) };
     unsafe { OwnedFd::from_raw(fd as i32) }.ok_or(fd as i32)
 }
 
@@ -265,7 +262,7 @@ impl State {
         let link = |fd| {
             let (event, prog) = handler_fields(fd, 2, |hdr| (hdr.id, hdr.ty))?;
             enabled_event_target(event)?;
-            let sw = unsafe { bpftime_perf_data(event).as_ref() }?;
+            let sw = bpftime_perf_data(event)?;
             let freq = sw.is_freq.load(Acquire);
             let raw = sw.sample_period_or_freq.load(Acquire);
             matches!(sw.config, 0 | 1).then_some(Task {
@@ -329,7 +326,8 @@ impl State {
                     if let Some((task, regs, ktime_ns, stack)) =
                         sample(entry.task, entry.clock, rec)
                     {
-                        let mut data = registers(regs, if task.freq { 0 } else { task.rate });
+                        let mut data = registers(regs, if task.freq { 0 } else { task.rate })
+                            .map(u64::to_ne_bytes);
                         let sample = PerfSample {
                             pid: task.pid,
                             tid: task.tid,
@@ -342,7 +340,13 @@ impl State {
                             nr_threads: task.meta.1,
                             ..PerfSample::default()
                         };
-                        run_sample(task.event.0, 0, sample, &task.meta.2, &mut data);
+                        run_sample(
+                            task.event.0,
+                            0,
+                            sample,
+                            &task.meta.2,
+                            data.as_flattened_mut(),
+                        );
                     }
                     left -= 1;
                 }

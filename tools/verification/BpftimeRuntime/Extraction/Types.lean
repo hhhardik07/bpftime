@@ -42,7 +42,7 @@ structure map.MapAttr where
   gpu_thread_count : Std.U64
 
 /-- [bpftime_runtime::shm::handler_manager::Handler]
-    Source: 'runtime/src/lib.rs', lines 119:8-119:49; this code is generated from a macro invocation at: 'runtime/src/shm/handler_manager.rs', lines 24:0-28:3
+    Source: 'runtime/src/lib.rs', lines 119:8-119:49; this code is generated from a macro invocation at: 'runtime/src/shm/handler_manager.rs', lines 25:0-29:12
     Visibility: public -/
 structure shm.handler_manager.Handler where
   kind : Std.I32
@@ -58,7 +58,7 @@ structure shm.handler_manager.Handler where
     Std.U8)
   custom : Bool
   has_cookie : Bool
-  «name» : Array Std.I8 72
+  «name» : Array (Array Std.I8 8) 9
   aot_len : Std.U64
   attr : map.MapAttr
 
@@ -102,7 +102,7 @@ def shm.lock.try_lease_slot.closure := Slice sys.lock.RawLock
 def shm.ring.scan.closure := Std.Usize × Std.Usize
 
 /-- [bpftime_runtime::shm::ring::Ring]
-    Source: 'runtime/src/shm/ring.rs', lines 81:0-81:30 -/
+    Source: 'runtime/src/shm/ring.rs', lines 80:0-80:30 -/
 @[reducible]
 def shm.ring.Ring := Std.Usize
 

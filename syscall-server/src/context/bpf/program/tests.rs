@@ -135,6 +135,29 @@ fn unsupported_trace_iter_is_not_published() {
     });
 }
 #[test]
+fn raw_trace_name_is_bounded_and_fault_safe() {
+    session(|| unsafe {
+        let prog = prog(RAW_TP, &[EXIT]);
+        let other = CString::new("sys_exit").unwrap();
+        let long = CString::new("x".repeat(16)).unwrap();
+        let enter = CString::new("sys_enter").unwrap();
+        let host = || -abi::EIO;
+        let trace = |name| RawTrace {
+            prog,
+            name,
+            ..zeroed()
+        };
+        assert_eq!(raw_trace(&trace(1), host), -EFAULT);
+        for name in [0, other.as_ptr() as u64, long.as_ptr() as u64] {
+            assert_eq!(raw_trace(&trace(name), host), -abi::EIO);
+        }
+        let link = raw_trace(&trace(enter.as_ptr() as u64), host);
+        assert!(link >= 0 && entry(link) == Some((prog, SYS_ENTER)));
+        release(link);
+        release(prog);
+    });
+}
+#[test]
 fn uprobe_links() {
     session(|| unsafe {
         let p = prog(2, &[ins(0xb7, 0, 0, 0), EXIT]);

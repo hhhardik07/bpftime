@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 //! Runtime backend registration and session-owned CUDA resources.
 use crate::ffi::{self, Event, Module};
-use crate::{device, elf::Images, hooks::Hooks, mailbox, maps, ptx, Addr, OnDrop};
+use crate::{device, elf::Images, hooks::Hooks, mailbox, maps, ptx, Addr};
 use bpftime_runtime::*;
+use core::mem::DropGuard;
 use std::collections::{HashMap, HashSet};
 use std::ffi::{CStr, CString};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -51,7 +52,7 @@ pub(crate) struct Runtime {
 thread_local!(static ENTERED: Cell<bool> = const { Cell::new(false) });
 fn enter() -> Option<impl Drop> {
     let first = ENTERED.with(|flag| !flag.replace(true));
-    first.then(|| OnDrop(|| ENTERED.with(|flag| flag.set(false))))
+    first.then(|| DropGuard::new((), |()| ENTERED.with(|flag| flag.set(false))))
 }
 
 // A callback upgrades the weak reference before borrowing any session data.

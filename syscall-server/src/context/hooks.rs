@@ -19,31 +19,26 @@ macro_rules! symbol {
     };
 }
 
+#[cfg(feature = "cuda")]
 unsafe extern "C" {
-    fn unsetenv(key: Name) -> i32;
-    fn setenv(key: Name, val: Name, overwrite: i32) -> i32;
-    #[cfg(feature = "cuda")]
     safe fn cuInit(flags: u32) -> i32;
 }
 
 pub(super) fn init_process(on_exit: extern "C" fn()) -> bool {
     return_if!(!resolve_all() || atexit(on_exit) != 0, false);
-    unsafe { unsetenv(c"LD_PRELOAD".as_ptr()) };
+    unsafe { bpftime_runtime::sys::os::unsetenv(c"LD_PRELOAD".as_ptr()) };
     KERNEL.store(utils::with_kernel(), Relaxed);
     log_output::setup_from_env(false);
     let (res, rel, ep) = (fd::reserve, fd::release, local_epoll::is_epoll);
-    unsafe { bpftime_fd_hooks(Some(res), Some(rel), Some(ep)) };
+    bpftime_fd_hooks(Some(res), Some(rel), Some(ep));
     true
-}
-fn load_config() {
-    bootstrap(unsafe { &mut *agent_config().cast_mut() });
 }
 pub(super) fn initialize(pid: i32) -> Option<()> {
     message(2, b"Starting syscall server..");
     message(2, b"Initialize syscall server");
     // Startup owns the bootstrap configuration until the session is published.
     // Rejoining an active session must preserve its live handlers.
-    load_config();
+    unsafe { reload_bootstrap() };
     let btf = utils::with_kernel() || env(c"BPFTIME_BTF_PATH", |val| val.is_some());
     let reset = unsafe { open_server_shm(pid, btf) }.ok()?;
     #[cfg(feature = "cuda")]
@@ -51,7 +46,7 @@ pub(super) fn initialize(pid: i32) -> Option<()> {
     let msg = b"start_up: attaching to active syscall-server session; preserving live handlers";
     reset.then(|| bpftime_epoch(true));
     (!reset).then(|| message(1, msg));
-    unsafe { setenv(c"BPFTIME_USED".as_ptr(), c"1".as_ptr(), 0) };
+    unsafe { bpftime_runtime::sys::os::setenv(c"BPFTIME_USED".as_ptr(), c"1".as_ptr(), 0) };
     message(1, b"Set environment variable BPFTIME_USED");
     message(2, b"bpftime-syscall-server started");
     Some(())
@@ -108,7 +103,7 @@ impl Call {
     }
     // Write a u64 result for PERF_EVENT_IOC_ID into the validated ioctl output slot.
     pub(super) fn write_perf_id(&self, val: u64) -> i32 {
-        let ok = self.0 == IOCTL && self.1[1] as u64 == 0x80082407 && self.1[2] != 0;
+        let ok = self.0 == IOCTL && self.1[1] as usize == abi::PERF_EVENT_IOC_ID && self.1[2] != 0;
         return_if!(!ok, -EFAULT);
         // SAFETY: `self` validated an ioctl PERF_EVENT_IOC_ID call with non-null u64 output.
         unsafe { (self.1[2] as *mut u64).write_unaligned(val) };
@@ -210,8 +205,7 @@ fn mapping(fd: i32, prot: i32, len: usize) -> Option<i64> {
         (RINGBUF, 1) => ring_view(fd).head.cast(),
         (ARRAY_MAP, _) => bpftime_get_array_map_raw_data(fd),
         _ => {
-            let ev = core::ptr::NonNull::new(bpftime_perf_data(fd))?;
-            let view = unsafe { perf_mapping(ev.as_ptr(), len) };
+            let view = perf_mapping(bpftime_perf_data(fd)?, len);
             return Some(view.map_or_else(i64::from, |addr| addr as i64));
         }
     };
@@ -290,10 +284,8 @@ fn dispatch_call(call: Call, tid: u32) -> i64 {
             let (ev, max, timeout) = (a1 as *mut Event, a2 as i32, a3 as i32);
             let wait = |ms| {
                 let req = Call(nr, [a0, a1, a2, ms as i64, a4, a5]);
-                return_if!(
-                    worker || LISTENER.load(Acquire) >= 3,
-                    req.forward(true) as i32
-                );
+                let direct = worker || LISTENER.load(Acquire) >= 3;
+                return_if!(direct, req.forward(true) as i32);
                 // SAFETY: `ev` and `max` come directly from the caller's epoll_wait frame.
                 native(unsafe { epoll_wait::call(fd, ev, max, ms) })
             };
@@ -395,8 +387,8 @@ alias! {
 macro_rules! open_hook {
     ($names:tt $(, $dir:ident)?) => {
         alias! { $names($($dir: i32,)? path: Name, fl: i32, mut args: ...) -> i32 = {
-            const TMPFILE: i32 = 0o20000000 | DIRECTORY as i32;
-            let create = fl & 0o100 != 0 || fl & TMPFILE == TMPFILE;
+            const TMPFILE: i32 = abi::O_TMPFILE | abi::O_DIRECTORY;
+            let create = fl & abi::O_CREAT != 0 || fl & TMPFILE == TMPFILE;
             let md = if create { unsafe { args.next_arg::<u32>() } } else { 0 };
             let at = None$(.or(Some($dir)))?.unwrap_or(AT_FDCWD as i32);
             posix(open_at(Call(OPENAT, [at.into(), path as i64, fl.into(), md.into(), 0, 0])))
@@ -425,12 +417,14 @@ mod rootless {
         // A single install claim protects both the config refresh and startup.
         let claim = LISTENER.compare_exchange(0, seccomp_notifier::STARTING, AcqRel, Acquire);
         return_if!(claim.is_err());
-        refresh.then(load_config);
+        refresh.then(|| unsafe { reload_bootstrap() });
         // Complete SHM startup before any worker can re-enter dispatch.
         return_if!(active().then(seccomp_notifier::install).is_some());
         LISTENER.store(1, Release);
-        let msg = b"rootless: syscall server prewarm failed; skipping seccomp";
-        message(4, msg);
+        message(
+            4,
+            b"rootless: syscall server prewarm failed; skipping seccomp",
+        );
     }
     #[used]
     #[link_section = ".init_array"]

@@ -9,7 +9,10 @@ use crate::{shm::segment, sys::*, tests::*, *};
 use core::{
     ffi::CStr,
     ptr::{null, null_mut},
-    sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed},
+    sync::atomic::{
+        AtomicBool, AtomicU32, AtomicU64,
+        Ordering::{Relaxed, Release},
+    },
 };
 use std::{
     format, process,
@@ -76,7 +79,10 @@ unsafe fn delete<K>(fd: i32, key: &K, sys: bool) -> i64 {
 unsafe fn read<T: Copy + Default>(p: Key) -> T {
     assert!(!p.is_null());
     let mut value = T::default();
-    unsafe { atomic_load_bytes(p, out(&mut value), size_of::<T>()) };
+    let dst = unsafe { core::slice::from_raw_parts_mut(out(&mut value), size_of::<T>()) };
+    unsafe { ShmSlice::new(p, size_of::<T>()) }
+        .input()
+        .read(0, dst);
     value
 }
 fn preserves_errno<T>(f: impl FnOnce() -> T) -> T {
@@ -671,7 +677,7 @@ fn external_backend(backend: &'static dyn MapBackend) {
     register_extension_backend(2000, backend);
 }
 
-fixture! { in_shm, reserved_slot_reclaimed_after_disposal, || unsafe {
+fixture! { in_shm, reserved_slot_reclaimed_after_disposal, || {
     use crate::shm::handler_manager as hm;
     use core::sync::atomic::AtomicI32;
     static REUSE: AtomicI32 = AtomicI32::new(0);

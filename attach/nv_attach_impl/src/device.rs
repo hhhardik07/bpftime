@@ -4,8 +4,9 @@
 //! stores only export handles, slots, and generations.
 use crate::ffi::*;
 use crate::maps::{Map, PER_THREAD};
-use crate::{gdr::Mapping, ptx, OnDrop};
-use bpftime_runtime::{return_if, some_or_return};
+use crate::ptx;
+use bpftime_runtime::{return_if, some_or_return, with_config};
+use core::mem::DropGuard;
 use std::sync::atomic::{fence, AtomicUsize, Ordering::*};
 use std::sync::{Arc, Mutex};
 
@@ -14,13 +15,26 @@ use std::sync::{Arc, Mutex};
 #[repr(C)]
 pub(crate) struct Handle(pub [[u8; 32]; 2]);
 
+// Lazily caches the BAR mapping attempt (None = unattempted, Some(None) = unavailable).
+#[derive(Default)]
+struct GdrMapping(Option<Option<GdrRegion>>);
+impl GdrMapping {
+    fn copy(&mut self, buf: &CudaBuf, offset: usize, dst: &mut [u8]) -> bool {
+        let (enabled, limit) =
+            with_config(|cfg| (cfg.enable_gpu_gdrcopy, cfg.gpu_gdrcopy_max_per_key_bytes));
+        return_if!(!enabled || (limit != 0 && dst.len() as u64 > limit), false);
+        let reg = self.0.get_or_insert_with(|| GdrRegion::open(buf));
+        reg.as_ref().is_some_and(|region| region.copy(offset, dst))
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct View {
     pub base: u64,
     buf: Option<CudaBuf>,
     ctx: Option<CudaCtx>,
     retained: i32,
-    mapping: Mutex<Mapping>,
+    mapping: Mutex<GdrMapping>,
 }
 
 // Tear down GDRCopy mapping, IPC/device allocation (with stream), and retained primary context.
@@ -44,7 +58,7 @@ impl View {
         let per_thread = map.kind == PER_THREAD;
         return_if!(!per_thread && cuInit(0) != 0, None);
         let prev = CudaCtx::current();
-        let _restore = OnDrop(|| _ = CudaCtx::set(prev));
+        let _restore = DropGuard::new(prev, |prev| _ = CudaCtx::set(prev));
         let open = || CudaBuf::open_ipc(map.handle, total, !per_thread);
         let mut view = Self::default();
         view.ctx = prev;
@@ -52,7 +66,7 @@ impl View {
         if view.buf.is_none() && !per_thread {
             view.ctx = None;
             let pref = preferred_device();
-            let count = query(cuDeviceGetCount).unwrap_or(0).max(1);
+            let count = output(|out| cuDeviceGetCount(out)).unwrap_or(0).max(1);
             let rest = (0..count).filter(|&idx| Some(idx) != pref);
             for (dev, ctx) in pref.into_iter().chain(rest).filter_map(primary) {
                 if let Some(buf) = CudaCtx::set(Some(ctx)).then(open).flatten() {
@@ -172,10 +186,8 @@ pub(crate) fn release(slot: usize, token: u64) {
 // Drain populated slots on SHM teardown before unmapping host memory without faulting unused pages.
 pub(crate) fn release_views() {
     for slot in &VIEWS[..HIGH_SLOT.load(Acquire).min(SLOTS)] {
-        drop(std::mem::replace(
-            &mut *slot.lock().unwrap(),
-            SlotState::Empty,
-        ));
+        let old = std::mem::replace(&mut *slot.lock().unwrap(), SlotState::Empty);
+        drop(old);
     }
 }
 
@@ -212,7 +224,7 @@ pub(crate) fn map_context() {
 
 // CU_DEVICE_ATTRIBUTE_COMPUTE_CAPABILITY_MAJOR (75) and MINOR (76).
 pub(crate) fn compute_capability() -> Option<i32> {
-    let dev = query(cuCtxGetDevice).or_else(dev0)?;
+    let dev = output(|out| cuCtxGetDevice(out)).or_else(dev0)?;
     let attr = |key| output(|out| cuDeviceGetAttribute(out, key, dev));
     Some(10 * attr(75)? + attr(76)?)
 }

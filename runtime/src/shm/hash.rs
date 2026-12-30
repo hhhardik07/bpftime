@@ -1,9 +1,8 @@
 //! Fixed-slot chains. Only full LRU replacement can touch two stripes.
 //! Immutable geometry, atomic control words and bounded key/value spans.
 
-use crate::map::Data;
 use crate::sys::{Input, ShmSlice, View, E2BIG, EBUSY, EEXIST, EINVAL, ENOENT, ENOMEM};
-use crate::Slab;
+use crate::{map::Data, Slab};
 use core::sync::atomic::{Ordering::*, *};
 const SLOT_FREE: u32 = 0;
 const SLOT_FILLED: u32 = 1;
@@ -92,7 +91,6 @@ impl<'a> Probe<'a> {
         wide_eq(other.input(), self.0)
     }
 }
-#[allow(unsafe_code)]
 impl<'a> View<'a, Map> {
     #[inline(always)]
     pub(crate) fn slots_valid(&self) -> bool {
@@ -104,20 +102,21 @@ impl<'a> View<'a, Map> {
     }
     #[inline(always)]
     fn buckets(&self) -> &[Bucket] {
-        unsafe { self.slice(size_of::<Map>(), self.num_buckets as usize) }.unwrap_or_default()
+        self.slice(size_of::<Map>(), self.num_buckets as usize)
+            .unwrap_or_default()
     }
     #[inline(always)]
     fn bitmap(&self) -> &[AtomicU64] {
         // SAFETY: the aligned bitmap immediately follows the fixed bucket table.
         let start = size_of::<Map>() + self.num_buckets as usize * size_of::<Bucket>();
         let words = (self.max_elements as usize).div_ceil(64);
-        unsafe { self.slice(start, words) }.unwrap_or_default()
+        self.slice(start, words).unwrap_or_default()
     }
     #[inline(always)]
     fn slot(&self, i: u32) -> Option<&Slot> {
         return_if!(i >= self.max_elements, None);
         // All callers validate the aligned slot extent before walking the chain.
-        Some(unsafe { &*self.offset(self.slot_offset(i)).cast::<Slot>() })
+        self.slice(self.slot_offset(i), 1)?.first()
     }
     fn shared_bucket(&self, key: ShmSlice) -> usize {
         self.bucket_index(hash_words(key.0.len(), key.input().blocks()))
@@ -134,7 +133,7 @@ impl<'a> View<'a, Map> {
     #[inline(always)]
     fn bytes(&self, off: usize, n: usize) -> ShmSlice<'a> {
         // All offsets follow the aligned map header and the validated slot geometry.
-        ShmSlice(unsafe { self.slice(off, n) }.unwrap_or_default())
+        ShmSlice(self.slice(off, n).unwrap_or_default())
     }
     #[inline(always)]
     fn key_of(&self, idx: u32) -> ShmSlice<'a> {
@@ -152,7 +151,8 @@ impl<'a> View<'a, Map> {
         self.bytes(off, self.key_size as usize)
     }
     fn move_tag(&self, i: u32) -> Option<&AtomicU32> {
-        unsafe { self.slice(self.slot_offset(i) + self.elem_stride - 8, 1) }?.first()
+        self.slice(self.slot_offset(i) + self.elem_stride - 8, 1)?
+            .first()
     }
     fn publish_move(&self, dest: &Bucket, i: u32, slot: &Slot) {
         return_if!(i >= self.max_elements || self.lru == 0);
@@ -335,22 +335,21 @@ pub(crate) fn init(map: &mut Map, dims: [u32; 5], offs: [usize; 5]) {
 }
 pub(crate) fn init_tables(view: Option<View<'_, Map>>) -> i32 {
     let view = some_or_return!(view, -EINVAL as i32);
-    for bkt in view.buckets() {
-        bkt.head_idx.store(END_IDX, Relaxed);
-    }
+    view.buckets()
+        .iter()
+        .for_each(|bkt| bkt.head_idx.store(END_IDX, Relaxed));
     let cnt = view.max_elements as usize;
     for (idx, word) in view.bitmap().iter().enumerate() {
         word.store(u64::MAX >> (64 - (cnt - idx * 64).min(64)), Relaxed);
     }
     0
 }
-#[cfg(test)]
-#[allow(unsafe_code)]
-pub(crate) unsafe fn count(slab: &View<'_, crate::Slab>) -> u64 {
-    let m = some_or_return!(unsafe { slab.payload::<Map>() }, 0);
-    return_if!(!m.slots_valid(), 0);
-    (0..m.max_elements)
-        .filter(|&i| m.slot(i).is_some_and(|slot| m.visible(i, slot.load())))
+#[cfg(all(test, target_os = "linux"))]
+pub(crate) fn count(slab: &View<'_, crate::Slab>) -> u64 {
+    let map = some_or_return!(slab.payload::<Map>(), 0);
+    return_if!(!map.slots_valid(), 0);
+    (0..map.max_elements)
+        .filter(|&i| map.slot(i).is_some_and(|slot| map.visible(i, slot.load())))
         .count() as u64
 }
 impl View<'_, Map> {
@@ -573,13 +572,13 @@ fn claim(word: &AtomicU64, cur: u64) -> bool {
 }
 
 impl View<'_, Slab> {
-    #[allow(unsafe_code)]
     fn row(&self, key: u32) -> Option<(&AtomicU64, &[AtomicU64])> {
         let valid = self.plan.ty == crate::map::dispatch::STACK_TRACE && key < self.plan.entries;
         return_if!(!valid, None);
         let stride = 1 + self.plan.size as usize / 8;
         // Each aligned row includes its own state word.
-        unsafe { self.slice(self.offset + key as usize * stride * 8, stride) }?.split_first()
+        self.slice(self.offset + key as usize * stride * 8, stride)?
+            .split_first()
     }
     pub(crate) fn fill_row(&self, id: u32, frames: &[u64], fast: bool, reuse: bool) -> i64 {
         let (state, slot) = some_or_return!(self.row(id), -EINVAL);

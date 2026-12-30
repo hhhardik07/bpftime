@@ -3,8 +3,10 @@
 //! between GPU kernels and the host watcher; stop the watcher before unmapping.
 use crate::ffi;
 use bpftime_attach_common::linux::tid;
+use bpftime_runtime::sys::os::atexit;
 use bpftime_runtime::{
-    bpftime_global_shm_is_initialized, map_value_size, return_if, some_or_return, state_mapping,
+    bpftime_global_shm_is_initialized, map_op_atomic, map_value_size, return_if, some_or_return,
+    state_mapping,
 };
 use std::sync::atomic::{
     fence, AtomicBool, AtomicI32, AtomicI64, AtomicU64, AtomicU8, AtomicUsize, Ordering::*,
@@ -92,7 +94,7 @@ fn serve(mb: &Mailbox) {
     mb.request.store(0, Release);
     let (op, fd) = (mb.op.load(Relaxed), mb.map.load(Relaxed) as i32);
     let res = match op {
-        1 => match ffi::map_op(1, fd, &mb.key, &mb.value, 0) {
+        1 => match map_op_atomic(1, fd, &mb.key, &mb.value, 0) {
             ptr if ptr == 0 || ffi::is_device_ptr(ptr) => ptr,
             ptr => state_mapping()
                 .and_then(|(base, len)| {
@@ -101,9 +103,9 @@ fn serve(mb: &Mailbox) {
                 .unwrap_or(0),
         },
         2 if map_value_size(fd).is_ok_and(|sz| sz > 0 && sz as usize <= MAX) => {
-            ffi::map_op(2, fd, &mb.key, &mb.value, mb.flags.load(Relaxed))
+            map_op_atomic(2, fd, &mb.key, &mb.value, mb.flags.load(Relaxed))
         }
-        3 => ffi::map_op(3, fd, &mb.key, &mb.value, 0),
+        3 => map_op_atomic(3, fd, &mb.key, &mb.value, 0),
         6 => {
             let len = u32::from_ne_bytes(bytes_at(&mb.key, 1000)).min(1000) as u64;
             let args = [1008, 1016, 1024].map(|off| u64::from_ne_bytes(bytes_at(&mb.key, off)));
@@ -145,7 +147,7 @@ pub(crate) fn create() -> Option<Context> {
     };
     *watcher = thread::Builder::new().spawn(run).ok();
     static ONCE: Once = Once::new();
-    ONCE.call_once(|| _ = ffi::atexit(stop));
+    ONCE.call_once(|| _ = atexit(stop));
     Some(ctx)
 }
 

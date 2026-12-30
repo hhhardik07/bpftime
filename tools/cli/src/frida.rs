@@ -16,16 +16,27 @@ pub(crate) fn bootstrap_bytes() -> &'static [u8] {
 // Prefer a worker in a blocking system call to avoid malloc contention (#860).
 #[cfg(target_os = "linux")]
 fn wait_thread(pid: i32) -> i32 {
-    let blk: &[i32] = match env::consts::ARCH {
-        "x86_64" => &[
-            271, 270, 35, 230, 281, 288, 61, 130, 441, 7, 23, 34, 232, 43,
-        ],
-        "aarch64" => &[73, 72, 101, 115, 22, 242, 260, 133, 441],
-        _ => return pid,
-    };
+    use bpftime_runtime::sys::abi::*;
+    const BLOCKING: [i64; 14] = [
+        SYS_PPOLL,
+        SYS_PSELECT6,
+        SYS_NANOSLEEP,
+        SYS_CLOCK_NANOSLEEP,
+        SYS_EPOLL_PWAIT,
+        SYS_ACCEPT4,
+        SYS_WAIT4,
+        SYS_RT_SIGSUSPEND,
+        SYS_EPOLL_PWAIT2,
+        SYS_POLL,
+        SYS_SELECT,
+        SYS_PAUSE,
+        SYS_EPOLL_WAIT,
+        SYS_ACCEPT,
+    ];
     let hit = |(tid, line): (i32, Vec<u8>)| {
         let word = std::str::from_utf8(&line).ok()?.split_whitespace().next()?;
-        blk.contains(&word.parse().ok()?).then_some(tid)
+        let nr = word.parse().ok()?;
+        (nr >= 0 && BLOCKING.contains(&nr)).then_some(tid)
     };
     let mut tasks = proc_ids(format!("/proc/{pid}/task"), "syscall");
     tasks.find_map(hit).unwrap_or(pid)

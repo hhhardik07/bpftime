@@ -14,7 +14,7 @@ def direct : List String := [
   "core::option::filter", "core::option::flatten", "core::option::unwrap_or_default",
   "core::ptr::const_ptr::cast_mut", "core::slice::raw::from_raw_parts", "ffi::register_c_ops",
   "map::dispatch::map_apply", "map::dispatch::map_lookup", "map::dispatch::with_slab",
-  "name_bytes", "prog::instruction_bytes",
+  "ffi::name_bytes", "prog::instruction_bytes",
   "shm::handler_manager::attach_link", "shm::handler_manager::create_link",
   "shm::handler_manager::create_map", "shm::handler_manager::event",
   "shm::handler_manager::probe_event", "shm::handler_manager::publish_program",
@@ -24,34 +24,35 @@ def direct : List String := [
 
 -- Bind each symbol to its own block events, including the cleanup blocks.
 def exportEvents : List (Body × List String) := [
-    (ffi_bpftime_rs_shm_status, ["name_bytes", "shm::session::shm_status", "Return", "UnwindResume"]),
+    (ffi_bpftime_rs_shm_status, ["ffi::name_bytes", "shm::session::shm_status", "Return", "UnwindResume"]),
     (ffi_bpftime_global_shm_is_initialized, ["shm::session::is_shm_initialized", "Return", "UnwindResume"]),
     (ffi_bpftime_initialize_global_shm, ["shm::session::initialize_global_shm", "Return", "UnwindResume"]),
     (ffi_bpftime_destroy_global_shm, ["shm::session::detach_global_shm", "Return", "UnwindResume"]),
     (ffi_bpftime_remove_global_shm, ["shm::session::remove_global_shm", "Return", "UnwindResume"]),
     (ffi_bpftime_progs_create,
       ["prog::instruction_bytes", "Switch", "Goto", "Switch", "Goto", "Goto", "core::slice::raw::from_raw_parts",
-       "name_bytes", "shm::handler_manager::publish_program",
+       "ffi::name_bytes", "shm::handler_manager::publish_program",
        "Goto", "Return", "UndefinedBehavior", "UnwindResume"]),
     (ffi_bpftime_link_create, ["shm::handler_manager::create_link", "Return", "UnwindResume"]),
     (ffi_bpftime_attach_perf_to_bpf, ["shm::handler_manager::attach_link", "Return", "UnwindResume"]),
     (ffi_bpftime_uprobe_create,
-      ["name_bytes", "core::intrinsics::add_with_overflow", "Assert", "shm::handler_manager::probe_event", "Return", "UndefinedBehavior", "UnwindResume"]),
-    (ffi_bpftime_add_custom_perf_event, ["name_bytes", "shm::handler_manager::event", "Return", "UnwindResume"]),
+      ["ffi::name_bytes", "core::intrinsics::add_with_overflow", "Assert", "shm::handler_manager::probe_event", "Return", "UndefinedBehavior", "UnwindResume"]),
+    (ffi_bpftime_add_custom_perf_event, ["ffi::name_bytes", "shm::handler_manager::event", "Return", "UnwindResume"]),
     (ffi_bpftime_map_lookup_elem, ["map::dispatch::map_lookup", "Return", "UnwindResume"]),
     (ffi_bpftime_map_update_elem,
       ["core::ptr::const_ptr::cast_mut", "map::dispatch::map_apply", "Return", "UnwindResume"]),
     (ffi_bpftime_close, ["shm::handler_manager::unpublish", "Return", "UnwindResume"]),
     (ffi_bpftime_poll_from_ringbuf, ["shm::ring::poll_ringbuf", "Return", "UnwindResume"]),
     (ffi_bpftime_attach_ctx_register_ops,
-      ["core::option::filter", "Switch", "Goto", "core::slice::raw::from_raw_parts",
-       "ffi::register_c_ops", "Goto", "Return", "UndefinedBehavior", "UnwindResume"]),
+      ["core::option::filter", "Switch", "Goto", "Switch", "Assert", "Goto", "Goto",
+       "core::slice::raw::from_raw_parts", "ffi::register_c_ops", "Goto", "Return",
+       "UndefinedBehavior", "UnwindResume"]),
     (ffi_bpftime_attach_ctx_init_from_handlers,
       ["attach::owner::ctx_run", "Switch", "core::cmp::impls::max", "Goto", "core::cmp::impls::min", "Return", "UnwindResume"]),
     (ffi_bpftime_attach_ctx_detach_all, ["attach::owner::ctx_run", "Return", "UnwindResume"]),
     (ffi_bpftime_attach_ctx_destroy, ["attach::owner::close_context", "Return", "UnwindResume"]),
     (ffi_bpftime_attach_ctx_create, ["attach::owner::create_context", "Return", "UnwindResume"]),
-    (ffi_bpftime_maps_create, ["name_bytes", "shm::handler_manager::create_map", "Return", "UnwindResume"]),
+    (ffi_bpftime_maps_create, ["ffi::name_bytes", "shm::handler_manager::create_map", "Return", "UnwindResume"]),
     (ffi_bpftime_get_array_map_raw_data,
       ["map::dispatch::with_slab", "core::option::flatten", "core::option::unwrap_or_default", "Return", "UnwindResume"])]
 
@@ -67,7 +68,8 @@ def assertions := exports.flatMap fun f =>
   (f.code.filter fun b => b.event == "Assert").map Block.operations
 
 theorem export_arithmetic :
-    assertions = ["assert assert(move _16._1 == false) (overflow) -> bb3 (unwind: bb6);"] ∧
+    assertions = ["assert assert(move _16._1 == false) (overflow) -> bb3 (unwind: bb6);",
+      "_16 = read bpftime_runtime::sys::abi::ENOMEM == const -9223372036854775808i64; assert assert(move _16 == false) (overflow_neg) -> bb5 (unwind: bb12);"] ∧
     ops ffi_bpftime_uprobe_create 1 = some "_9 = &(*_10) with_metadata(read _10.metadata); _12 = copy value; _15 = copy ret; _14 = cast<i32>(move _15); _16 = add_with_overflow<i32>[{built_in impl Sized for i32}, impl_Copy_for_i32](const 6i32, copy _14) -> bb2 (unwind: bb5);" ∧
     ops shm_handler_manager_create_link 9 = some "_14 = read EBADF == const -2147483648i32; assert assert(move _14 == false) (overflow_neg) -> bb10 (unwind: bb15);" ∧
     ops ffi_attach 23 = some "_8 = read ENOTSUP == const -9223372036854775808i64; assert assert(move _8 == false) (overflow_neg) -> bb24 (unwind: bb26);" ∧
@@ -121,12 +123,12 @@ theorem rejected_inputs :
     exits ffi_bpftime_progs_create 2 "_0 = read INVALID; " [5,10] ∧
     exits ffi_bpftime_progs_create 4 "_0 = read INVALID; " [5,10] ∧
     exits shm_handler_manager_create_link 10 "_0 = wrap.-(read EBADF); " [14] ∧
-    exits ffi_bpftime_attach_ctx_register_ops 2 "_0 = read INVALID; " [6] ∧
+    exits ffi_bpftime_attach_ctx_register_ops 2 "_0 = read INVALID; " [6,10] ∧
     exits ffi_attach_dispatch 2 "_0 = read INVALID; " [18] ∧
     exits ffi_attach 21 "_0 = Result::Err { _0: read INVALID }; " [22,25] ∧
-    exits ffi_register_c_ops 13 "_0 = read INVALID; " [18,23] ∧
-    exits ffi_register_c_ops 17
-      "_17 = wrap.-(read bpftime_runtime::sys::abi::ENOMEM); _0 = cast<i32>(move _17); " [18,23] ∧
+    exits ffi_register_c_ops 13 "_0 = read INVALID; " [18] ∧
+    exits ffi_bpftime_attach_ctx_register_ops 5
+      "_15 = wrap.-(read bpftime_runtime::sys::abi::ENOMEM); _0 = cast<i32>(move _15); " [6,10] ∧
     ops sys_abi_ENOMEM 0 = some "_0 = const 12i64; return;" := by decide +kernel
 
 theorem rejected_links :
@@ -148,8 +150,8 @@ theorem link_encoding :
     ops ffi_attach 7 = some "val_25 = copy (_18 as variant ControlFlow::Continue)._0; _17 = copy val_25; ops = copy _17._0; obj = copy _17._1; _30 = copy tkt; _31 = cast<u32>(const 16i32); _32 = move _31 < const 64u32; assert assert(move _32 == true) (overflow) -> bb8 (unwind: bb26);" ∧
     ops ffi_attach 8 = some "_29 = move _30 wrap.<< const 16i32; _34 = copy fd; _33 = cast<u64>(move _34); _28 = move _29 | move _33; _27 = cast<usize>(move _28); data = cast_with_exposed<*mut c_void>(move _27); _39 = copy ops.attach; _38 = ok_or<unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32, i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32}, {built_in impl Sized for i32}, {built_in impl Destruct for i32}](move _39, read MISSING) -> bb9 (unwind: bb26);" ∧
     ops ffi_attach 11 = some "val_43 = copy (_37 as variant ControlFlow::Continue)._0; _36 = copy val_43; _44 = copy obj; _45 = fn_def_to_fn_ptr(const dispatch); _46 = copy data; _48 = copy event; _47 = cast_with_exposed<*mut c_void>(move _48); _49 = copy ty; rc = (move _36)(move _44, move _45, move _46, move _47, move _49) -> bb12 (unwind: bb26);" ∧
-    ops ffi_attach_dispatch 11 = some "_26 = copy data; _25 = cast_expose<usize>(move _26); _24 = cast<u64>(move _25); _29 = copy ptr; _30 = copy cnt; _28 = from_raw_parts_mut<'33, u8>[{built_in impl Sized for u8}](move _29, move _30) -> bb12 (unwind: bb21);" ∧
-    ops ffi_attach_dispatch 12 = some "_27 = &mut (*_28) with_metadata(read _28.metadata); _23 = (move _24, move _27); raw = copy _23._0; slice = move _23._1; _34 = copy raw; _33 = move _34 & const 65535u64; _32 = cast<i32>(move _33); _36 = copy raw; _37 = cast<u32>(const 16i32); _38 = move _37 < const 64u32; assert assert(move _38 == true) (overflow) -> bb13 (unwind: bb21);" ∧
-    ops ffi_attach_dispatch 13 = some "_35 = move _36 wrap.>> const 16i32; _39 = &two-phase-mut (*slice) with_metadata(read slice.metadata); res = run_link<'40>(move _32, move _35, move _39) -> bb14 (unwind: bb21);" := by
+    ops ffi_attach_dispatch 11 = some "_23 = copy ptr; _24 = copy cnt; _22 = from_raw_parts_mut<'30, u8>[{built_in impl Sized for u8}](move _23, move _24) -> bb12 (unwind: bb21);" ∧
+    ops ffi_attach_dispatch 12 = some "slice = &mut (*_22) with_metadata(read _22.metadata); _27 = copy data; _26 = cast_expose<usize>(move _27); raw = cast<u64>(move _26); _31 = copy raw; _30 = move _31 & const 65535u64; _29 = cast<i32>(move _30); _33 = copy raw; _34 = cast<u32>(const 16i32); _35 = move _34 < const 64u32; assert assert(move _35 == true) (overflow) -> bb13 (unwind: bb21);" ∧
+    ops ffi_attach_dispatch 13 = some "_32 = move _33 wrap.>> const 16i32; _36 = &two-phase-mut (*slice) with_metadata(read slice.metadata); res = run_link<'35>(move _29, move _32, move _36) -> bb14 (unwind: bb21);" := by
   decide +kernel
 end Flow

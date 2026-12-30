@@ -2,11 +2,12 @@
 use crate::perf::{self, Btf, EPERM};
 #[cfg(not(test))]
 use bpftime_runtime::bpftime_possible_cpus as possible_cpus;
+use bpftime_runtime::sys::abi;
 use bpftime_runtime::{
     linux::{OwnedFd as Fd, *},
     return_if, some_or_return, sys, Alloc, MapAttr as Attr, MapBackend, MapOp, MapRef, MapResult,
 };
-use core::ptr::from_ref;
+use core::ptr::{from_ref, with_exposed_provenance, with_exposed_provenance_mut};
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 use core::sync::atomic::{Ordering::*, *};
 const ARRAY: i32 = 1002;
@@ -22,55 +23,68 @@ fn retry_eagain(cmd: usize, mut step: impl FnMut() -> i32) -> i32 {
     let mut iter = (0..tries).map(|_| step());
     iter.find(|&ret| ret != -11).unwrap_or(-11)
 }
-unsafe fn bpf_call(cmd: usize, attr: &mut [u64]) -> i32 {
-    let (ptr, len) = (attr.as_mut_ptr(), size_of_val(attr));
+fn bpf_scalar(cmd: usize, mut attr: [u64; 6], len: usize) -> i32 {
+    return_if!(!matches!(cmd, 0 | 13 | 14), -EINVAL);
+    let ptr = attr.as_mut_ptr();
     retry_eagain(cmd, || unsafe { sys!(SYS_BPF, cmd, ptr, len) as i32 })
 }
-unsafe fn bpf_fd(cmd: usize, attr: &mut [u64]) -> Result<Fd, i32> {
-    let fd = unsafe { bpf_call(cmd, attr) };
+fn bpf_fd(fd: i32) -> Result<Fd, i32> {
     unsafe { Fd::from_raw(fd) }.ok_or(fd)
+}
+fn load_btf() -> Result<Fd, i32> {
+    let mut attr = [from_ref(&perf::BTF) as u64, 0, size_of::<Btf>() as u64, 0];
+    let ptr = attr.as_mut_ptr();
+    bpf_fd(retry_eagain(18, || unsafe {
+        sys!(SYS_BPF, 18, ptr, 32) as i32
+    }))
 }
 fn obj_info<const N: usize>(fd: i32) -> Result<[u32; N], i32> {
     let mut info = [0u32; N];
     let mut attr = [pack(fd as u32, (N * 4) as u32), info.as_mut_ptr() as u64];
-    let rc = unsafe { bpf_call(15, &mut attr) };
+    let rc = unsafe { sys!(SYS_BPF, 15, attr.as_mut_ptr(), 16) as i32 };
     (rc == 0).then_some(info).ok_or(rc)
-}
-fn load_btf() -> Result<Fd, i32> {
-    let mut attr = [from_ref(&perf::BTF) as u64, 0, size_of::<Btf>() as u64, 0];
-    unsafe { bpf_fd(18, &mut attr) }
 }
 #[cfg(not(test))]
 fn open(id: i32) -> Result<Fd, i32> {
-    unsafe { bpf_fd(14, &mut [u64::from(id as u32), 0]) }
+    bpf_fd(bpf_scalar(14, [u64::from(id as u32), 0, 0, 0, 0, 0], 16))
 }
 fn perf_ioctl(fd: i32, req: usize, arg: usize) -> i32 {
-    return_if!(!matches!(req, 0x2400 | 0x2401 | 0x40042408), -EINVAL);
+    const REQS: [usize; 3] = [
+        abi::PERF_EVENT_IOC_ENABLE,
+        abi::PERF_EVENT_IOC_DISABLE,
+        abi::PERF_EVENT_IOC_SET_BPF,
+    ];
+    return_if!(!REQS.contains(&req), -EINVAL);
     unsafe { ioctl_arg(fd, req, arg) }
 }
 static DAEMONS: [AtomicU64; 65536] = [const { AtomicU64::new(0) }; 65536];
 fn perf_setup(slot: u32, map_id: i32) -> Option<i32> {
     let daemon = DAEMONS.get(slot as usize)?;
     let perf_fd = open(map_id).ok()?;
-    let ring_fd = unsafe { bpf_fd(0, &mut perf::ring_attr(map_id)) }.ok()?;
+    let ring_fd = bpf_fd(bpf_scalar(0, perf::ring_attr(map_id), 48)).ok()?;
     let ring_id = query(ring_fd.as_raw())?[1] as i32;
     // PERF_COUNT_SW_CPU_CLOCK, period 10,000, raw samples, CLOEXEC.
     let ev_attr = [1u64 | (64 << 32), 0, 10000, 1 << 10, 0, 0, 0, 0];
-    let ev_fd = unsafe { sys!(SYS_PERF_EVENT_OPEN, ev_attr.as_ptr(), 0, -1i32, -1i32, 8) };
-    let ev = unsafe { Fd::from_raw(ev_fd as i32) }?;
+    let fl = abi::PERF_FLAG_FD_CLOEXEC;
+    let ev_fd = unsafe { sys!(SYS_PERF_EVENT_OPEN, ev_attr.as_ptr(), 0, -1i32, -1i32, fl) };
+    let ev = bpf_fd(ev_fd as i32).ok()?;
     let btf = load_btf().ok()?;
     let code = perf::program(ring_fd.as_raw(), perf_fd.as_raw());
     let info = [[0u32, 9], [perf::CALLBACK, 7]];
-    // bpf_prog_load_opts through func_info_rec_size.
     let (insns, lic) = (code.as_ptr() as u64, c"GPL".as_ptr() as u64);
     let mut attr = [0u64; 12];
     attr[..3].copy_from_slice(&[pack(7, code.len() as u32), insns, lic]);
     attr[6] = u64::from_ne_bytes(*b"transpor");
     attr[7] = u64::from_ne_bytes(*b"ter\0\0\0\0\0");
     attr[9..].copy_from_slice(&[pack(btf.as_raw() as u32, 8), info.as_ptr() as u64, 2]);
-    let prog = unsafe { bpf_fd(5, &mut attr) }.ok()?;
+    let attr_ptr = attr.as_mut_ptr();
+    let prog = bpf_fd(retry_eagain(5, || unsafe {
+        sys!(SYS_BPF, 5, attr_ptr, 96) as i32
+    }))
+    .ok()?;
     let ok = |req, arg| perf_ioctl(ev.as_raw(), req, arg) >= 0;
-    let set = ok(0x40042408, prog.as_raw() as usize) && ok(0x2400, 0);
+    let set = ok(abi::PERF_EVENT_IOC_SET_BPF, prog.as_raw() as usize)
+        && ok(abi::PERF_EVENT_IOC_ENABLE, 0);
     return_if!(!set, None);
     // PERF_EVENT_IOC_SET_BPF holds its own program reference until the event closes.
     daemon.store(pack(ev.into_raw() as u32, getpid() as u32), Release);
@@ -112,8 +126,8 @@ impl RingSlot {
         let page = getpagesize().max(1) as usize;
         let double_cap = cap.checked_mul(2).ok_or(-7)?;
         let span = double_cap.checked_add(page).ok_or(-7)?;
-        let cons = MappedRegion::shared(&fd, page, 1, 0)?;
-        let prod = MappedRegion::shared(&fd, span, 3, page)?;
+        let cons = MappedRegion::shared(&fd, page, abi::PROT_READ, 0)?;
+        let prod = MappedRegion::shared(&fd, span, abi::PROT_READ | abi::PROT_WRITE, page)?;
         for (idx, val) in [prod.leak(), page, cap - 1].into_iter().enumerate() {
             self.meta[idx + 1].store(val, Relaxed);
         }
@@ -126,16 +140,17 @@ impl RingSlot {
         let (rec_len, max_size) = ((data.len() + 8) as u32, mask + 1);
         let total = ((rec_len as usize) + 15) & !7;
         return_if!(rec_len & 0xc000_0000 != 0 || total > max_size, Err(-7));
-        let cons = unsafe { &*(cons_addr as *const AtomicU64) }.load(Acquire);
-        let prod_atom = unsafe { &*(prod_addr as *const AtomicU64) };
+        let cons = unsafe { &*with_exposed_provenance::<AtomicU64>(cons_addr) }.load(Acquire);
+        let prod_atom = unsafe { &*with_exposed_provenance::<AtomicU64>(prod_addr) };
         let prod = prod_atom.load(Acquire);
         let avail = max_size.saturating_sub(prod.wrapping_sub(cons) as usize);
         return_if!(avail < total, Err(-ENOSPC));
         let hdr_addr = prod_addr + page + ((prod as usize) & mask);
-        let hdr_len = unsafe { &*(hdr_addr as *const AtomicU32) };
+        let hdr_len = unsafe { &*with_exposed_provenance::<AtomicU32>(hdr_addr) };
         hdr_len.store(rec_len | (1 << 31), Relaxed);
         // SAFETY: slot lock is held and BUSY bit hides [hdr+4..hdr+16+len) from the consumer.
-        let body = unsafe { from_raw_parts_mut((hdr_addr + 4) as *mut u8, 12 + data.len()) };
+        let ptr = with_exposed_provenance_mut(hdr_addr + 4);
+        let body = unsafe { from_raw_parts_mut(ptr, 12 + data.len()) };
         body[..4].fill(0);
         prod_atom.store(prod.wrapping_add(total as u64), Release);
         body[4..12].copy_from_slice(&(data.len() as u64).to_ne_bytes());
@@ -182,18 +197,14 @@ struct Map {
     copies: u32,
 }
 fn stride(sz: u32) -> usize {
-    (sz as usize + 7) & !7
+    (sz as usize).next_multiple_of(8)
 }
 fn layout(attr: Attr) -> (usize, usize, i32) {
     return_if!(attr.ty == PERF, (0, 0, 0));
     if attr.ty == ARRAY && attr.kernel_bpf_map_id as i32 <= 0 {
         return (attr.value_size as usize * attr.max_ents as usize, 0, 1);
     }
-    let cpus = if attr.ty == PERCPU {
-        possible_cpus().max(1)
-    } else {
-        1
-    };
+    let cpus = [1, possible_cpus().max(1)][usize::from(attr.ty == PERCPU)];
     let width = stride(attr.value_size).saturating_mul(cpus as usize);
     (width, (262144 / width.max(1)).clamp(16, 256), cpus)
 }
@@ -205,7 +216,8 @@ fn map(slot: u32, attr: Attr) -> Map {
     let (id, mut state) = (attr.kernel_bpf_map_id as i32, Map::default());
     (state.ty, state.id, state.slot) = (attr.ty, id, slot);
     if attr.ty == PERF {
-        (state.max_entries, state.cpus) = (sysconf(84) as u32, perf_setup(slot, id).unwrap_or(-1));
+        let cpus = sysconf(abi::SC_NPROCESSORS_ONLN) as u32;
+        (state.max_entries, state.cpus) = (cpus, perf_setup(slot, id).unwrap_or(-1));
         return state;
     }
     let (width, copies, cpus) = layout(attr);
@@ -305,7 +317,8 @@ impl Map {
             return_if!(self.ty != ARRAY, Ok(fd));
             let raw = fd.as_raw();
             if let Some([_, _, _, sz, cnt, flags]) = query(raw) {
-                let (ro, prot) = (flags & 128 != 0, if flags & 128 != 0 { 1 } else { 3 });
+                let ro = flags & 128 != 0;
+                let prot = abi::PROT_READ | [abi::PROT_WRITE, 0][usize::from(ro)];
                 let ok = |&nb: &usize| (1..=isize::MAX as usize).contains(&nb);
                 let len = stride(sz).checked_mul(cnt as usize).filter(ok);
                 let reg = len.and_then(|nb| MappedRegion::shared(&fd, nb, prot, 0).ok());
@@ -348,7 +361,7 @@ impl MapBackend for KernelMaps {
         let packed = some_or_return!(DAEMONS.get(slot)).swap(0, AcqRel);
         return_if!(packed == 0);
         if (packed >> 32) as i32 == getpid() {
-            perf_ioctl(packed as i32, 0x2401, 0);
+            perf_ioctl(packed as i32, abi::PERF_EVENT_IOC_DISABLE, 0);
         }
         close(packed as i32);
     }
@@ -388,9 +401,7 @@ impl MapBackend for KernelMaps {
                 MapOp::Update(..) => return Err(EINV),
                 _ => None,
             };
-            for (pos, dst) in slot.iter().enumerate() {
-                dst.store(src.map_or(0, |val| val[pos]), Relaxed);
-            }
+            sys::store_bytes(slot, src);
             Ok(&[][..])
         };
         let vals = &storage[size_of::<Map>()..];
@@ -403,11 +414,11 @@ impl MapBackend for KernelMaps {
         let (msz, count) = (meta as u32, (meta >> 32) as u32);
         let elem = if msz != 0 { msz } else { sz };
         if raw != 0 {
-            let (step, base) = (stride(elem), (raw & !1) as *const AtomicU8);
+            let (step, base) = (stride(elem), with_exposed_provenance::<AtomicU8>(raw & !1));
             let mapped = unsafe { from_raw_parts(base, step * count as usize) };
             return dense(mapped, elem, count, step, raw & 1 != 0);
         }
-        let (ksz, raw_fd) = (ent.key_size as usize, u64::from(fd as u32));
+        let ksz = ent.key_size as usize;
         let ok_key = key.filter(|buf| buf.len() >= ksz);
         let key_addr = ok_key.map(|buf| buf.as_ptr() as u64);
         let (cmd, key_arg, val_arg, flags) = match op {
@@ -434,7 +445,10 @@ impl MapBackend for KernelMaps {
                 #[cfg(test)]
                 let rc = unsafe { bpf_map_lookup_elem(fd, key_ptr, dst) };
                 #[cfg(not(test))]
-                let rc = unsafe { bpf_call(1, &mut [raw_fd, key_ptr, dst.as_ptr() as u64, 0]) };
+                let rc = {
+                    let mut req = [u64::from(fd as u32), key_ptr, dst.as_ptr() as u64, 0];
+                    unsafe { sys!(SYS_BPF, 1, req.as_mut_ptr(), 32) as i32 }
+                };
                 return_if!(rc == 0, Ok(dst));
                 // Roll back only if no other reader moved on.
                 let next = cur.wrapping_add(1);
@@ -442,7 +456,8 @@ impl MapBackend for KernelMaps {
                 return Err(i64::from(rc));
             }
         };
-        let rc = unsafe { bpf_call(cmd, &mut [raw_fd, key_arg, val_arg, flags]) };
+        let mut req = [u64::from(fd as u32), key_arg, val_arg, flags];
+        let rc = unsafe { sys!(SYS_BPF, cmd, req.as_mut_ptr(), 32) as i32 };
         (rc >= 0).then_some(&[][..]).ok_or(i64::from(rc))
     }
     fn output(&self, storage: &[AtomicU8], data: &[u8]) -> i32 {
@@ -451,14 +466,14 @@ impl MapBackend for KernelMaps {
     fn run_prog(&self, fd: i32, ctx: &[u8]) -> Result<u64, i32> {
         let (prog, len) = (u64::from(fd as u32), u64::from(ctx.len() as u32));
         let mut attr = [prog, 0, 0, 0, 0, len, ctx.as_ptr() as u64];
-        let ret = unsafe { bpf_call(10, &mut attr) };
+        let ret = unsafe { sys!(SYS_BPF, 10, attr.as_mut_ptr(), 56) as i32 };
         (ret >= 0).then_some(attr[0] >> 32).ok_or(ret)
     }
     fn prog_id(&self, fd: i32) -> Result<i32, i64> {
         Ok(obj_info::<4>(fd).map_err(i64::from)?[1] as i32)
     }
     fn prog_fd(&self, id: u32) -> i64 {
-        i64::from(unsafe { bpf_call(13, &mut [u64::from(id), 0]) })
+        i64::from(bpf_scalar(13, [u64::from(id), 0, 0, 0, 0, 0], 16))
     }
     fn after_fork(&self) {
         // No other thread survives. Forget interrupted writes without dropping them.

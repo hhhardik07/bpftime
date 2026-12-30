@@ -285,7 +285,7 @@ fixture!(
         p.fd = bpftime_progs_create(7, ctx.cast(), 1, c"tail".as_ptr(), 2);
         assert_eq!(p.fd, 7);
         p.ticket = fd_ticket(7);
-        p.name = core::ptr::NonNull::new(c"tail".as_ptr().cast_mut());
+        p.name.as_flattened_mut()[..4].copy_from_slice(b"tail");
         let exec = execution_tls().unwrap();
         assert!(exec.enter(true));
         let enqueue = || crate::prog::tail::offload(&p, b"tail", &code.to_ne_bytes(), Some(1), 4);
@@ -360,6 +360,7 @@ fixture!(isolated, reentry_skips_once, || unsafe {
 #[cfg(target_os = "linux")]
 mod linux {
     use super::*;
+    use crate::shm::lock::ShmLock;
     use crate::tests::{fork, kill, mmap, munmap};
     extern "C" {
         fn getppid() -> i32;
@@ -530,8 +531,8 @@ fixture!(shared, signal_backend_helper_admission, || {
     for (id, label, func) in HELPERS {
         let mut code = [u64::from(id) << 32 | 0x85, 0x95];
         let mut prog = ProgState::default();
-        (prog.name, prog.data, prog.count) = (
-            core::ptr::NonNull::new(c"test".as_ptr().cast_mut()),
+        prog.name.as_flattened_mut()[..4].copy_from_slice(b"test");
+        (prog.data, prog.count) = (
             core::ptr::NonNull::new(code.as_mut_ptr().cast()),
             code.len(),
         );

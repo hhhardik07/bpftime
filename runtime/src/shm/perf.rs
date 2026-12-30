@@ -8,10 +8,8 @@
 //! shared perf event state, and sample admission.
 use super::handler_manager::{get, Handler};
 use super::{lock::ShmLock, ring::Ring, segment::mapped};
-use crate::map::{Data, Key};
 use crate::sys::{ShmSlice, E2BIG, EBUSY, ECANCELED, EINVAL, ENOMEM, ENOTSUP};
-use crate::INVALID;
-use core::ptr::from_ref;
+use crate::{map::Data, INVALID};
 use core::sync::atomic::{Ordering::*, *};
 
 // software perf records (linux/perf_event.h): 2=PERF_RECORD_LOST, 9=PERF_RECORD_SAMPLE
@@ -64,36 +62,30 @@ record! { PerfData {
     is_freq: AtomicBool, target_pid: AtomicI32, pagesize: usize, mapping: PerfMapping,
     lost_records: AtomicU64, write_lock: ShmLock,
 } }
-/// # Safety
-/// Keep the event and its shared segment live through the returned mapping.
-#[allow(unsafe_code)]
-pub unsafe fn perf_mapping(event: *mut PerfData, bytes: usize) -> Result<Data, i64> {
-    let ev = unsafe { event.as_ref() }.ok_or(-EINVAL)?;
-    ev.ensure_mapping(bytes)
+/// Return or allocate the shared perf mapping for an event.
+pub fn perf_mapping(event: &PerfData, bytes: usize) -> Result<Data, i64> {
+    let (page, map) = (event.pagesize, &event.mapping);
+    return_if!(page < 1056, Err(-EINVAL));
+    if map.len.load(Acquire) == 0 {
+        let _guard = event.write_lock.acquire().map_err(|_| -EBUSY)?;
+        if map.len.load(Acquire) == 0 {
+            let cap = bytes.saturating_sub(page);
+            let bad = bytes > isize::MAX as usize || !cap.is_power_of_two();
+            return_if!(bad, Err(-EINVAL));
+            let seg = mapped().ok_or(-ENOMEM)?;
+            let off = seg.allocate(bytes, page).ok_or(-ENOMEM)?;
+            // Publish the relative offset only after both metadata words are initialized.
+            let (data_off, data_size) = (seg.word(off + 1040), seg.word(off + 1048));
+            data_off.ok_or(-EINVAL)?.store(page as u64, Relaxed);
+            data_size.ok_or(-EINVAL)?.store(cap as u64, Relaxed);
+            map.offset.store(off, Relaxed);
+            map.len.store(bytes, Release);
+        }
+    }
+    let (buf, len) = event.buffer().ok_or(-EINVAL)?;
+    (bytes <= len).then_some(buf).ok_or(-EINVAL)
 }
 impl PerfData {
-    fn ensure_mapping(&self, bytes: usize) -> Result<Data, i64> {
-        let (page, map) = (self.pagesize, &self.mapping);
-        return_if!(page < 1056, Err(-EINVAL));
-        if map.len.load(Acquire) == 0 {
-            let _guard = self.write_lock.acquire().map_err(|_| -EBUSY)?;
-            if map.len.load(Acquire) == 0 {
-                let cap = bytes.saturating_sub(page);
-                let bad = bytes > isize::MAX as usize || !cap.is_power_of_two();
-                return_if!(bad, Err(-EINVAL));
-                let seg = mapped().ok_or(-ENOMEM)?;
-                let off = seg.allocate(bytes, page).ok_or(-ENOMEM)?;
-                // Publish the relative offset only after both metadata words are initialized.
-                let (data_off, data_size) = (seg.word(off + 1040), seg.word(off + 1048));
-                data_off.ok_or(-EINVAL)?.store(page as u64, Relaxed);
-                data_size.ok_or(-EINVAL)?.store(cap as u64, Relaxed);
-                map.offset.store(off, Relaxed);
-                map.len.store(bytes, Release);
-            }
-        }
-        let (buf, len) = self.buffer().ok_or(-EINVAL)?;
-        (bytes <= len).then_some(buf).ok_or(-EINVAL)
-    }
     // The nonzero length release-publishes the mapping and both metadata words.
     pub(crate) fn buffer(&self) -> Option<(Data, usize)> {
         let len = self.mapping.len.load(Acquire);
@@ -151,12 +143,12 @@ impl PerfRing<'_> {
         0
     }
 }
-pub fn bpftime_perf_data(fd: i32) -> *mut PerfData {
-    let ev = get(fd, 4).and_then(Handler::perf);
-    ev.map_or(Default::default(), |ptr| from_ref(ptr).cast_mut())
+pub fn bpftime_perf_data(fd: i32) -> Option<&'static PerfData> {
+    get(fd, 4).and_then(Handler::perf)
 }
-pub(crate) fn perf_set_enabled(enabled: Option<&AtomicBool>, value: bool) -> i32 {
-    some_or_return!(enabled, INVALID).store(value, Release);
+pub(crate) fn perf_set_enabled(flag: Option<&AtomicBool>, on: bool) -> i32 {
+    let slot = some_or_return!(flag, INVALID);
+    slot.store(on, Release);
     0
 }
 pub fn configure_perf(fd: i32, period: u64, freq: bool, pid: i32, on: bool) -> i32 {
@@ -165,10 +157,11 @@ pub fn configure_perf(fd: i32, period: u64, freq: bool, pid: i32, on: bool) -> i
     perf.sample_period_or_freq.store(period, Relaxed);
     perf.is_freq.store(freq, Relaxed);
     perf.target_pid.store(pid, Relaxed);
-    perf_set_enabled(Some(&ent.enabled), on)
+    ent.enabled.store(on, Release);
+    0
 }
 // Safe core for software perf event output after FFI validates the payload slice.
-fn perf_output(fd: i32, payload: &[u8]) -> i32 {
+pub fn perf_output(fd: i32, payload: &[u8]) -> i32 {
     let ent = some_or_return!(get(fd, 4), INVALID);
     let perf = some_or_return!(ent.perf(), -ENOTSUP as i32);
     let ring = status!(admit(payload.len(), perf.ring()));
@@ -177,10 +170,4 @@ fn perf_output(fd: i32, payload: &[u8]) -> i32 {
         return -EBUSY as i32;
     };
     ring.output(&perf.lost_records, payload)
-}
-#[allow(unsafe_code)]
-pub unsafe fn bpftime_perf_event_output(fd: i32, buf: Key, len: usize) -> i32 {
-    return_if!(len > 0 && buf.is_null(), INVALID);
-    let data = (len != 0).then(|| unsafe { core::slice::from_raw_parts(buf, len) });
-    perf_output(fd, data.unwrap_or(&[]))
 }

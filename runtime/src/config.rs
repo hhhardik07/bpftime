@@ -65,22 +65,17 @@ pub(crate) fn defaults(vm: &[u8], log: &[u8]) -> RuntimeConfig {
 }
 
 // Parse the signed decimal prefix before clamping. Reject overflow.
-fn decimal<T: core::str::FromStr>(mut s: &[u8]) -> Option<T> {
+fn decimal<T: TryFrom<i128>>(mut s: &[u8]) -> Option<T> {
     while let [b' ' | 9..=13, rest @ ..] = s {
         s = rest;
     }
-    let sign = usize::from(matches!(s.first(), Some(b'+' | b'-')));
-    let digits = s
-        .get(sign..)?
-        .iter()
-        .take_while(|b| b.is_ascii_digit())
-        .count();
-    core::str::from_utf8(s.get(..sign + digits)?)
-        .ok()?
-        .parse()
-        .ok()
+    let neg = s.first() == Some(&b'-');
+    let rest = s.get(usize::from(matches!(s.first(), Some(b'+' | b'-')))..)?;
+    let len = rest.iter().take_while(|b| b.is_ascii_digit()).count();
+    let val = i128::from(crate::maps::number(&rest[..len], 10)?);
+    T::try_from(if neg { -val } else { val }).ok()
 }
-fn number<T: core::str::FromStr>(key: &CStr) -> Option<T> {
+fn number<T: TryFrom<i128>>(key: &CStr) -> Option<T> {
     env(key, |v| decimal(v?))
 }
 #[test]

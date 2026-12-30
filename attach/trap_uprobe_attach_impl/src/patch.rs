@@ -3,7 +3,9 @@
 use super::*;
 use arch::Instruction;
 use bpftime_runtime::maps;
-use os::{EIO, EOPNOTSUPP, PROT_EXEC, PROT_READ, PROT_WRITE};
+use os::{EIO, EOPNOTSUPP, PROT_WRITE};
+#[cfg(test)]
+use os::{PROT_EXEC, PROT_READ};
 
 #[cfg(test)]
 use faults::mprotect;
@@ -39,12 +41,10 @@ pub(super) fn code_for(pc: usize) -> Option<&'static Code> {
 fn slot(insn: Instruction) -> Result<MappedRegion, i32> {
     // Both words fit in the fresh page; the breakpoint need not be aligned.
     let words = u64::from(insn.orig) | (u64::from(arch::BREAK) << (insn.len * 8));
-    let (page, ()) = MappedRegion::init_anon(8, |buf| buf.copy_from_slice(&words.to_ne_bytes()))?;
-    let ptr = page.as_ptr();
-    // SAFETY: `ptr` points to the 8-byte mapped continuation page.
-    unsafe { os::flush_icache(ptr as usize, 8) };
-    let ok = unsafe { mprotect(ptr.cast(), 8, PROT_READ | PROT_EXEC) == 0 };
-    ok.then_some(page).ok_or(-EIO)
+    let build = |buf: &mut [u8]| (buf.copy_from_slice(&words.to_ne_bytes()), Some(0)).1;
+    MappedRegion::build_exec(8, build)
+        .map(|(p, _)| p)
+        .ok_or(-EIO)
 }
 
 pub(crate) struct Code {
@@ -159,8 +159,11 @@ pub(crate) fn decode(addr: usize) -> Result<(Instruction, [i32; 2]), i32> {
     let (prot, limit) = maps::readable(addr, 4, maps::reader()).ok_or(-EIO)?;
     let bad = addr == 0 || !addr.is_multiple_of(arch::ALIGN);
     return_if!(bad, Err(-EOPNOTSUPP));
-    let byte = |idx| unsafe { ((addr + idx) as *const u8).read() };
-    Ok((arch::instruction(limit, byte).ok_or(-EOPNOTSUPP)?, prot))
+    let (mut buf, avail) = ([0u8; 4], limit.min(4));
+    let ok = bpftime_runtime::copy_into(&mut buf[..avail], addr) == 0;
+    return_if!(!ok, Err(-EIO));
+    let insn = arch::instruction(avail, |idx| buf[idx]).ok_or(-EOPNOTSUPP)?;
+    Ok((insn, prot))
 }
 
 #[test]

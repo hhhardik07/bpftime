@@ -24,8 +24,8 @@ pub(super) fn resolve((pid, r): maps::Link, [log, p]: &mut [Path; 2]) -> Option<
     let pid = utils::decimal(u32::try_from(pid).ok()?, &mut digits);
     let base = join(p, &[b"/proc/", pid])?;
     join(p.get_mut(base..)?, &[b"/maps"])?;
-    let fd = open_cstr(cstr(p)?, 0, 0).ok()?;
-    let file = maps::scan_range(r, log, |buf| fd.read(buf).unwrap_or(0))?;
+    let fd = linux::OwnedFd::open(cstr(p)?, 0)?;
+    let file = maps::scan_range(r, log, |buf| fd.read(buf))?;
     drop(fd);
     let name = cstr(log)?;
     join(p.get_mut(base..)?, &[b"/root", name.to_bytes()])?;

@@ -14,7 +14,8 @@ pub(super) fn release(fd: i32) {
 }
 pub(super) fn relocate(fd: i32, min: i32, cloexec: bool) -> i32 {
     return_if!(fd < 0 || fd >= min, fd);
-    let to = io(Io::DupFd(fd, cloexec, min.into())) as i32;
+    let cmd = [abi::F_DUPFD, DUP_CLOEXEC][usize::from(cloexec)] as usize;
+    let to = linux::fcntl(fd, cmd, min as isize) as i32;
     release(fd);
     to
 }
@@ -35,7 +36,8 @@ pub(super) fn create(fd: i32, make: impl FnOnce(i32) -> i32) -> i32 {
 }
 #[cfg(linux_sampler)]
 pub(super) fn with_iter_fd(make: impl FnOnce(i32) -> i32) -> i32 {
-    let fd = linux::memfd_create(c"bpf_iter", 3).map_or_else(|err| err, linux::OwnedFd::into_raw);
+    let fl = (abi::MFD_CLOEXEC | abi::MFD_ALLOW_SEALING) as usize;
+    let fd = linux::memfd_create(c"bpf_iter", fl).map_or_else(|err| err, linux::OwnedFd::into_raw);
     create(bounded(fd, 3), make)
 }
 pub(super) fn dispose(fd: i32) {
@@ -104,7 +106,7 @@ fn reap(programs: bool) {
 }
 pub(super) fn dup2(fd: i32, to: i32) -> i32 {
     return_if!(fd != to, dup3(fd, to, 0));
-    let rc = io(Io::GetFd(fd)) as i32;
+    let rc = linux::fcntl(fd, abi::F_GETFD as usize, 0) as i32;
     return_if!(rc < 0, rc);
     fd
 }
@@ -126,15 +128,15 @@ pub(super) fn dup3(fd: i32, to: i32, flags: i32) -> i32 {
     host_dup3(fd, to, flags, null_mut())
 }
 pub(super) fn dup(fd: i32, args: Option<(i32, i64)>) -> Option<i32> {
-    matches!(args, None | Some((0 | DUP_CLOEXEC, _))).then_some(())?;
+    matches!(args, None | Some((abi::F_DUPFD | DUP_CLOEXEC, _))).then_some(())?;
     return_if!(kernel() || pass_through() || !is_map(fd), None);
-    let (cmd, mut min) = args.unwrap_or_default();
+    let (cmd, mut min) = args.unwrap_or((abi::F_DUPFD, 0));
     loop {
         // A deferred handle can occupy a free host fd. Only retry a collision,
         // keeping plain dup independent of F_DUPFD on the first attempt.
         let to = match args {
             None if min == 0 => io(Io::Dup1(fd)) as i32,
-            _ => io(Io::DupFd(fd, cmd == DUP_CLOEXEC, min)) as i32,
+            _ => linux::fcntl(fd, cmd as usize, min as isize) as i32,
         };
         let rc = create(to, |to| maps_dup(fd, to));
         return_if!(rc != -EEXIST || !(0..i32::MAX).contains(&to), Some(rc));

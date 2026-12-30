@@ -8,7 +8,7 @@ use core::sync::atomic::{AtomicI32, Ordering::*};
 fn sample<'a>(fd: &Fd, buf: &'a mut [u8]) -> Result<&'a [u8], i64> {
     let mut len = 0;
     while len < buf.len() {
-        let n = fd.read(&mut buf[len..]).ok_or(-5i64)?;
+        let n = usize::try_from(linux::read_raw(fd.0 as i32, &mut buf[len..])).map_err(|_| -5)?;
         return_if!(n == 0, Ok(&buf[..len]));
         len += n;
     }
@@ -108,7 +108,7 @@ pub(super) fn content(path: &CStr, writable: bool, out: &mut [u8]) -> Option<usi
 }
 
 pub(super) fn writable(flags: i32) -> bool {
-    flags & (3 | 0o100 | 0o1000) != 0
+    flags & (3 | abi::O_CREAT | abi::O_TRUNC) != 0
 }
 
 pub(super) const PROC_FD: &[u8] = b"/proc/self/fd/";
@@ -120,7 +120,7 @@ pub(super) fn redirect_at(fd: i32, path: &CStr, write: bool, out: &mut Path) -> 
     join(&mut link, &[PROC_FD, decimal(fd, &mut NumBuffer::new())])?;
     let n = usize::try_from(linux::readlink(cstr(&link)?, &mut full)).ok()?;
     let dir = CStr::from_bytes_with_nul(full.get(..=n)?).ok()?;
-    let bad = n == 0 || stat(AT_FDCWD as i32, dir, 0).ok().map(kind) != Some(0o040000);
+    let bad = n == 0 || stat(AT_FDCWD as i32, dir, 0).ok().map(kind) != Some(abi::S_IFDIR);
     return_if!(bad, None);
     let sep: &[u8] = if full[n - 1] == b'/' { b"" } else { b"/" };
     join(&mut full[n..], &[sep, name])?;
@@ -170,7 +170,7 @@ fn symbols(src: &Fd, prefix: &[u8], dst: &Fd) -> Option<()> {
     let (mut next, mut buf, mut left) = (0xffffffff81010000, [0; 8192], prefix.len());
     buf.get_mut(..left)?.copy_from_slice(prefix);
     while left < buf.len() {
-        let Some(n) = src.read(&mut buf[left..]) else {
+        let Ok(n) = usize::try_from(linux::read_raw(src.0 as i32, &mut buf[left..])) else {
             let rc = linux::ftruncate(dst.0 as i32, 0);
             return_if!(rc != 0 || io(Io::Rewind(dst.0)) != 0, None);
             return write(dst, FALLBACK);
@@ -194,15 +194,15 @@ extern "C" fn cleanup() {
     synth_dir(|path, owner, pid| {
         return_if!(*owner != pid, None);
         let path = cstr(path)?;
-        if let Some(dir) = OwnedFd::open(path, (DIRECTORY | NOFOLLOW) as i32) {
+        if let Some(dir) = OwnedFd::open(path, abi::O_DIRECTORY | abi::O_NOFOLLOW) {
             dir.entries(|name| {
-                let dir_fd = dir.as_raw().into();
-                if name.to_bytes().starts_with(b"_") && io(Io::Unlink(dir_fd, name, 0)) != 0 {
-                    io(Io::Unlink(dir_fd, name, 0x200));
+                let dir_fd = dir.as_raw();
+                if name.to_bytes().starts_with(b"_") && linux::unlink_at(dir_fd, name, 0) != 0 {
+                    linux::unlink_at(dir_fd, name, abi::AT_REMOVEDIR);
                 }
             });
         }
-        io(Io::Unlink(AT_FDCWD, path, 0x200));
+        linux::unlink_at(AT_FDCWD as i32, path, abi::AT_REMOVEDIR);
         *owner = 0;
         Some(())
     });
@@ -265,9 +265,11 @@ pub(super) fn redirect(path: &CStr, writable: bool, out: &mut Path) -> Option<()
         if let Some(rest) = btf_rest.filter(|&rest| rest != b"/vmlinux") {
             return (rest != b"" || matches!(io(Io::Mkdir(name, 0o700)), 0 | -17)).then_some(());
         }
-        let hit = stat(AT_FDCWD as i32, name, 0x100).is_ok_and(|st| kind(st) == 0o100000);
+        let hit = stat(AT_FDCWD as i32, name, abi::AT_SYMLINK_NOFOLLOW)
+            .is_ok_and(|st| kind(st) == abi::S_IFREG);
         return_if!(hit, Some(()));
-        let fd = sys::open_cstr(name, 1 | 0o100 | 0o200, 0o600).ok()?;
+        let fl = (abi::O_WRONLY | abi::O_CREAT | abi::O_EXCL) as i64;
+        let fd = sys::open_cstr(name, fl, 0o600).ok()?;
         let ok = source.map_or_else(|| write(&fd, bytes), |src| symbols(&src, bytes, &fd));
         return_if!(ok.is_some() && io(Io::ReadOnly(fd.0)) == 0, Some(()));
         linux::unlink(name);

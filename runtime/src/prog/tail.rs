@@ -13,6 +13,7 @@ const SP_INDEX: usize = if cfg!(target_arch = "x86_64") { 19 } else { 31 };
 #[derive(Default)]
 pub(crate) struct Pending {
     pub target: Cell<Option<Result<NonNull<ProgState>, i32>>>,
+    pub owned: Cell<Option<StandaloneProg>>,
     pub index: Cell<Option<i32>>,
     pub ctx_off: Cell<Option<usize>>,
     pub ret: Cell<Option<u64>>,
@@ -51,8 +52,9 @@ pub(crate) fn run(ctx: u64, map: i32, index: i32, copy: impl FnOnce(&mut [u8])) 
             pending.ret.set(res.ok());
             return if res.is_ok() { 0 } else { -1 };
         }
-        let target = some_or_return!(resolve_tail(fd), -1);
+        let (target, owned) = some_or_return!(resolve_tail(fd), -1);
         pending.target.set(Some(target));
+        pending.owned.set(owned);
         pending.index.set(Some(index));
         pending.ctx_off.set(alias_off);
         pending.scratch.set(scratch);

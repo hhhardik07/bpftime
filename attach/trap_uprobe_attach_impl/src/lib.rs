@@ -13,7 +13,37 @@ use core::sync::atomic::{Ordering::*, *};
 use patch::{code_for, retain, Code};
 
 mod arch;
-mod os;
+mod os {
+    pub use bpftime_runtime::linux::*;
+    pub use bpftime_runtime::sys::abi::PROT_WRITE;
+    #[cfg(test)]
+    pub use bpftime_runtime::sys::abi::{PROT_EXEC, PROT_READ};
+    pub(crate) use bpftime_runtime::sys::abi::{SA_NODEFER, SA_RESTART, SA_SIGINFO, SIGTRAP};
+    pub(crate) const SIG_DFL: usize = 0;
+    pub(crate) const SIG_IGN: usize = 1;
+    #[derive(Default)]
+    #[repr(C)]
+    pub(crate) struct SigAction {
+        pub sa_sigaction: usize,
+        _mask: [u64; 16],
+        pub sa_flags: i32,
+        _restorer: usize,
+    }
+    #[repr(C)]
+    pub(crate) struct SigInfo {
+        _head: [i32; 2],
+        pub si_code: i32,
+    }
+    #[repr(C)]
+    pub(crate) struct UContext {
+        _head: [usize; 5],
+        #[cfg(not(target_arch = "x86_64"))]
+        _mask: [u64; 17],
+        #[cfg(target_arch = "aarch64")]
+        _fault: u64,
+        pub regs: super::arch::Gprs,
+    }
+}
 mod patch;
 mod signal;
 mod state;

@@ -19,11 +19,9 @@
 //!
 //! All state is caller-owned; no heap, globals or allocation. Checked offsets
 //! and indices keep every path panic-free.
-use crate::map::Data;
 use crate::sys::{atomic_prefix, fail, Input, ShmSlice, View};
 use crate::sys::{EBUSY, EEXIST, EINVAL, ENOENT, ENOMEM, ENOSPC};
-use crate::MapPlan;
-use core::cell::Cell;
+use crate::{map::Data, MapPlan};
 use core::sync::atomic::{Ordering::*, *};
 
 const BPF_NOEXIST: u64 = 1; // linux/bpf.h update flags.
@@ -46,12 +44,11 @@ type Node<'a> = (u32, &'a NodeHdr, &'a [AtomicU8]);
 // Geometry is immutable after initialization. Only writers touch the fresh
 // cursor and FIFO slots. Readers use the atomic positions to detect reuse.
 record! { Trie {
-    magic: u32, root: AtomicU32, fresh: Cell<u32>, n_entries: AtomicU64,
+    magic: u32, root: AtomicU32, fresh: AtomicU32, n_entries: AtomicU64,
     ring_head: AtomicU64, ring_tail: AtomicU64, value_size: u32, max_entries: u32,
     data_size: u32, max_prefixlen: u32, pool_size: u32, nodes_off: usize,
     val_off: usize, stride: usize, ring_off: usize,
 }, Default }
-#[allow(unsafe_code)]
 impl Trie {
     #[inline(always)]
     fn layout(p: &MapPlan) -> Option<(Self, usize)> {
@@ -83,18 +80,17 @@ impl Trie {
         self.magic == TRIE_MAGIC && Self::layout(plan).is_some_and(ok)
     }
     /// As for the hash table, reserve returns private zeroed storage of the requested size.
-    pub(crate) unsafe fn create(
+    pub(crate) fn create<'a>(
         plan: &MapPlan,
-        reserve: impl FnOnce(usize) -> Result<Data, i32>,
+        reserve: impl FnOnce(usize) -> Result<&'a mut core::mem::MaybeUninit<Self>, i32>,
     ) -> Result<(), i32> {
         let (hdr, len) = Self::layout(plan).ok_or(crate::INVALID)?;
-        unsafe { reserve(len)?.cast::<Self>().write(hdr) };
-        Ok(())
+        reserve(len).map(|dst| dst.write(hdr)).map(|_| ())
     }
     /// The slab must contain a published trie for `'a`.
     #[inline(always)]
     pub(crate) fn at<'a>(slab: &View<'a, crate::Slab>) -> Option<View<'a, Self>> {
-        unsafe { slab.payload::<Self>() }.filter(|hdr| hdr.valid(&slab.plan))
+        slab.payload::<Self>().filter(|hdr| hdr.valid(&slab.plan))
     }
     // Snapshot live keys once, so search and publication use the same bits.
     #[inline(always)]
@@ -112,38 +108,37 @@ fn bit(data: &[u8], idx: usize) -> usize {
         .map_or(0, |byte| ((byte >> (7 - idx % 8)) & 1) as usize)
 }
 // Node publication uses the same atomic widths as the comparison.
-#[allow(unsafe_code)]
 impl View<'_, Trie> {
     #[inline(always)]
     fn node(&self, idx: u32) -> Option<Node<'_>> {
         return_if!(idx >= self.pool_size, None);
         let off = self.nodes_off + idx as usize * self.stride;
         // SAFETY: each stride holds an aligned header followed by data_size atomic key bytes.
-        let hdr = unsafe { self.slice(off, 1)? }.first()?;
-        let data = unsafe { self.slice(off + size_of::<NodeHdr>(), self.data_size as usize)? };
+        let hdr = self.slice(off, 1)?.first()?;
+        let data = self.slice(off + size_of::<NodeHdr>(), self.data_size as usize)?;
         Some((idx, hdr, data))
     }
-    fn ring_slot(&self, position: u64) -> Option<&Cell<u32>> {
+    fn ring_slot(&self, position: u64) -> Option<&AtomicU32> {
         // SAFETY: layout reserves one aligned FIFO entry per pool node.
-        let ring = unsafe { self.slice(self.ring_off, self.pool_size as usize)? };
+        let ring = self.slice(self.ring_off, self.pool_size as usize)?;
         ring.get(position.checked_rem(self.pool_size as u64)? as usize)
     }
     fn value(&self, idx: u32) -> Option<ShmSlice<'_>> {
         let off = self.nodes_off + idx as usize * self.stride + self.val_off;
         // The inline value follows the atomic key, entirely within this node.
-        unsafe { self.slice(off, self.value_size as usize) }.map(ShmSlice)
+        self.slice(off, self.value_size as usize).map(ShmSlice)
     }
     /// Fresh nodes first, then the FIFO ring. Under the writer lock, one
     /// counter moves per step; a dead writer leaks at most its handed node.
     fn alloc(&self) -> Option<u32> {
-        let fresh = self.fresh.get();
+        let fresh = self.fresh.load(Relaxed);
         if fresh < self.pool_size {
-            self.fresh.set(fresh + 1);
+            self.fresh.store(fresh + 1, Relaxed);
             return Some(fresh);
         }
         let head = self.ring_head.load(Relaxed);
         return_if!(head == self.ring_tail.load(Relaxed), None);
-        let idx = self.ring_slot(head)?.get();
+        let idx = self.ring_slot(head)?.load(Relaxed);
         self.ring_head.store(head + 1, Relaxed);
         // Move head before rewriting; readers checking it discard this walk.
         fence(Release);
@@ -152,7 +147,7 @@ impl View<'_, Trie> {
     /// Queue an already-unlinked node in the FIFO ring.
     fn free(&self, idx: u32) {
         let tail = self.ring_tail.load(Relaxed);
-        some_or_return!(self.ring_slot(tail)).set(idx);
+        some_or_return!(self.ring_slot(tail)).store(idx, Relaxed);
         self.ring_tail.store(tail + 1, Release);
     }
     // Both lock-free walks must finish reading (including any key copy)

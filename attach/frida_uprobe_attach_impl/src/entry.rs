@@ -107,7 +107,8 @@ impl Manager {
     pub(super) fn clear(&self, g: &mut AttachGuard, addr: Option<usize>) -> Result<(), i32> {
         let gum = self.gum.0;
         let rc = unsafe { self.points.clear(g, addr, |h| _ = h.disarm(gum, None)) };
-        if addr.is_none() && unsafe { gum_interceptor_flush(gum) } != 0 {
+        let flushed = addr.is_none() && unsafe { gum_interceptor_flush(gum) } != 0;
+        if flushed {
             unsafe { self.points.reclaim(g) };
         }
         rc

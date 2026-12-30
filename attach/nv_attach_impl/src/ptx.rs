@@ -85,7 +85,7 @@ fn dir_entries(dir: &Path) -> impl Iterator<Item = fs::DirEntry> {
     fs::read_dir(dir).into_iter().flatten().flatten()
 }
 
-fn cuobjdump() -> PathBuf {
+pub fn cuobjdump() -> PathBuf {
     let over = setting("BPFTIME_CUOBJDUMP");
     if let Some(bin) = over.filter(|path| !path.contains('/') || Path::new(path).exists()) {
         return bin.into();

@@ -75,7 +75,7 @@ pub(crate) mod identity {
         bytes.for_each(drop);
         return_if!(left == 0, None);
         let [_, ino, _, mode, ..] = stat(AT_FDCWD as i32, CStr::from_bytes_until_nul(&path).ok()?)?;
-        (mode & S_IFMT == S_IFDIR).then_some(ino)
+        (mode as u32 & S_IFMT == S_IFDIR).then_some(ino)
     }
 
     pub(crate) fn nspid(root: &[u8], suffix: &[u8]) -> Option<u32> {

@@ -43,7 +43,7 @@ impl Reservation {
     }
 
     fn discard(self) {
-        unsafe { bpftime_ringbuf_submit(FD, self.data.as_ptr(), 1) }
+        bpftime_ringbuf_submit(FD, self.data.as_ptr(), 1)
     }
 }
 pub(super) fn reserve(len: usize) -> Reservation {

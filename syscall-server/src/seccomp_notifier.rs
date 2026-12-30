@@ -11,8 +11,8 @@ pub(super) const STARTING: u32 = 2;
 const NEW_LISTENER: i64 = 8;
 const TSYNC_ESRCH: i64 = 1 | 16;
 const CONTINUE: u32 = 1;
-const RECV: i64 = 0xc0502100;
-const SEND: i64 = 0xc0182101;
+const RECV: i64 = abi::SECCOMP_IOCTL_NOTIF_RECV;
+const SEND: i64 = abi::SECCOMP_IOCTL_NOTIF_SEND;
 syscall_attrs! {
     Request { id: u64, pid: u32, flags: u32, nr: i32, arch: u32, ip: u64, args: [i64; 6] }
     Response { id: u64, val: i64, error: i32, flags: u32 }
@@ -66,7 +66,8 @@ extern "C" fn worker(_: usize) -> usize {
         if sc(TGKILL, owner, req.pid.into(), 0) != 0 {
             resp.flags = CONTINUE;
         } else {
-            match unsafe { dispatch(req.nr.into(), req.args, req.pid) } {
+            let res = unsafe { dispatch(req.nr.into(), req.args, req.pid) };
+            match res {
                 rc @ -4095..=-1 => resp.error = rc as i32,
                 rc => resp.val = rc,
             }
@@ -108,7 +109,8 @@ fn listen() -> Option<i32> {
         #[cfg(target_arch = "x86_64")] eq(DUP2, CHECK, 0),
         #[cfg(target_arch = "x86_64")] eq(EPOLL_WAIT, CHECK, 0),
         // ioctl: only the perf '$' family.
-        eq(IOCTL, 0, 4), load(24), Insn::classic(0x54, 0, 0, 0xff00), eq(0x2400, CHECK, 0), ALLOW,
+        eq(IOCTL, 0, 4), load(24), Insn::classic(0x54, 0, 0, 0xff00),
+        eq(abi::PERF_EVENT_IOC_ENABLE as i64, CHECK, 0), ALLOW,
         // mmap: anonymous mappings and fd -1 stay native.
         eq(MMAP, 0, 5), load(40), Insn::classic(0x45, 2, 0, 0x20),
         load(48), eq(-1, 0, CHECK), ALLOW,

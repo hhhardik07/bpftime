@@ -2,7 +2,7 @@
 #![forbid(unsafe_code)]
 //! Linux x86-64 startup for the launcher's own static child (no PT_INTERP).
 use super::*;
-use bpftime_runtime::elf;
+use bpftime_runtime::{elf, sys::abi::*};
 use bpftimetool::ffi::*;
 use std::{io::Read, result::Result, sync::atomic::Ordering};
 
@@ -11,7 +11,7 @@ fn warn(msg: &str) {
 }
 fn unexpected(pid: i32) -> Option<ExitStatus> {
     warn("unexpected exec stop; resuming application");
-    _ = pt(pid, 17, 0, 0);
+    _ = pt(pid, PTRACE_DETACH, 0, 0);
     None
 }
 
@@ -27,7 +27,7 @@ fn wait_child(pid: i32) -> Result<ExitStatus, &'static str> {
 pub(crate) fn images(cmd: &Command, server: &Path) -> Option<CString> {
     // O_NONBLOCK | O_NOCTTY: never stall on FIFOs or device nodes.
     let mut opt = fs::File::options();
-    opt.read(true).custom_flags(0o4400);
+    opt.read(true).custom_flags(O_NONBLOCK | O_NOCTTY);
     let reg = |it: &Path| {
         opt.open(it)
             .ok()
@@ -69,16 +69,18 @@ fn activate(pid: i32, argc: usize, server: &CString) -> Result<Option<ExitStatus
     xs.truncate(if (512..65536).contains(&xn) { xn } else { 0 });
     let (entry, code) = (orig[16], orig[16] & !7);
     let sp = orig[19].checked_sub(144).map(|at| (at & !15) + 8);
-    let both = |at| Some((at, peek(pid, 2, code)?, peek(pid, 2, at)?));
+    let poke = |at, val| pt(pid, PTRACE_POKEDATA, at, val);
+    let read_word = |at| peek(pid, PTRACE_PEEKDATA, at);
+    let both = |at| Some((at, read_word(code)?, read_word(at)?));
     if let Some((slot, oc, os)) = sp.and_then(both) {
         let pre = format!("@{}:{slot}:", orig[19].saturating_add((argc + 2) * 8));
         let req = CString::new([pre.as_bytes(), server.as_bytes()].concat()).unwrap();
-        _ = pt(pid, 5, slot, 0);
+        _ = poke(slot, 0);
         ACTIVE_PID.store(pid, Ordering::Release);
         let res = frida_inject(pid, bootstrap_bytes(), &req, true);
         ACTIVE_PID.store(0, Ordering::Release);
         _ = res.inspect_err(|err| eprintln!("bpftime: injection: {err}"));
-        let (mut call, start) = ([0usize; 27], peek(pid, 2, slot).unwrap_or(0));
+        let (mut call, start) = ([0usize; 27], read_word(slot).unwrap_or(0));
         if start != 0 && pt_regs(pid, false, &mut call) && call[21] != 0 {
             let mut trap = oc.to_ne_bytes();
             trap[entry - code] = 0xcc;
@@ -86,8 +88,8 @@ fn activate(pid: i32, argc: usize, server: &CString) -> Result<Option<ExitStatus
                 call[reg] = val;
             }
             call[13..15].fill(0);
-            let armed = pt(pid, 5, code, usize::from_ne_bytes(trap)) && pt(pid, 5, slot, entry);
-            if armed && pt_regs(pid, true, &mut call) && pt(pid, 7, 0, 0) {
+            let armed = poke(code, usize::from_ne_bytes(trap)) && poke(slot, entry);
+            if armed && pt_regs(pid, true, &mut call) && pt(pid, PTRACE_CONT, 0, 0) {
                 let stop = wait_child(pid)?;
                 let Some(sig) = stop.stopped_signal() else {
                     return Ok(Some(stop));
@@ -96,19 +98,19 @@ fn activate(pid: i32, argc: usize, server: &CString) -> Result<Option<ExitStatus
                 if pt_siginfo(pid, &mut info) && info[2] <= 0 {
                     fwd = sig as usize;
                 }
-                let ok = sig == 5 && fwd == 0 && pt_regs(pid, false, &mut after);
+                let ok = sig == SIGTRAP && fwd == 0 && pt_regs(pid, false, &mut after);
                 if !ok || after[16] != entry + 1 {
                     warn("static loader entry did not return normally");
                 }
             }
-            _ = pt(pid, 5, code, oc);
+            _ = poke(code, oc);
         }
-        _ = pt(pid, 5, slot, os);
+        _ = poke(slot, os);
     }
     (!xs.is_empty()).then(|| pt_xstate(pid, &mut xs, true));
     // Restore initial exec-stop registers (including FS_BASE=0) and XSTATE before resuming.
     _ = pt_regs(pid, true, &mut orig);
-    _ = pt(pid, 17, 0, fwd); // PTRACE_DETACH
+    _ = pt(pid, PTRACE_DETACH, 0, fwd);
     Ok(None)
 }
 
@@ -131,7 +133,7 @@ pub(crate) fn run(mut cmd: Command, keep: bool, server: CString, mut vars: Vars)
         let Some(sig) = st.stopped_signal() else {
             return Ok(exit_code(st));
         };
-        let ex = if sig == 5 {
+        let ex = if sig == SIGTRAP {
             activate(pid, argc, &server)?
         } else {
             unexpected(pid)

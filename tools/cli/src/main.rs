@@ -2,7 +2,7 @@
 #![cfg_attr(not(test), forbid(unsafe_code))]
 //! Command-line launcher for `bpftime` (load, start, attach, detach, trace).
 
-use bpftime_runtime::{log_threshold, return_if};
+use bpftime_runtime::{log_threshold, return_if, sys::abi::*};
 #[cfg(test)]
 use bpftime_standalone::LogFile;
 use bpftimetool::ffi::{kill_pid, set_signal, spawn_setup};
@@ -34,7 +34,6 @@ type Exit = CliResult<i32>;
 type Vars = Vec<(&'static str, OsString)>;
 type Guard = DropGuard<Child, fn(Child)>;
 
-const PIPE: i32 = 13;
 // Data-driven `load` option table: (flag, env_var, kind: 0=flag, 1=str, 2=int).
 const LOAD_OPTS: &[(&str, &str, u8)] = &[
     ("--no-jit", "BPFTIME_DISABLE_JIT", 0),
@@ -65,9 +64,9 @@ fn exit_code(st: ExitStatus) -> i32 {
 extern "C" fn forward(sig: i32) {
     if let pid @ 1.. = CHILD.load(Relaxed) {
         _ = kill_pid(pid, sig);
-    } else if sig == 15 {
-        _ = set_signal(15, false, None);
-        kill_pid(std::process::id() as i32, 15);
+    } else if sig == SIGTERM {
+        _ = set_signal(SIGTERM, false, None);
+        kill_pid(std::process::id() as i32, SIGTERM);
     }
 }
 
@@ -138,8 +137,10 @@ fn merge_env(mut entries: Vec<CString>, vars: &[(&str, OsString)]) -> Vec<CStrin
 }
 
 fn child_command(program: &OsStr) -> io::Result<(Command, bool)> {
-    let keep = set_signal(PIPE, true, None)?;
-    (!keep).then(|| set_signal(PIPE, false, None)).transpose()?;
+    let keep = set_signal(SIGPIPE, true, None)?;
+    (!keep)
+        .then(|| set_signal(SIGPIPE, false, None))
+        .transpose()?;
     Ok((Command::new(program), keep))
 }
 
@@ -342,8 +343,7 @@ fn main() {
         let rest = &args[usize::from(first == Some("tool"))..];
         std::process::exit(bpftimetool::run_tool(&prog, rest));
     }
-    let tstp = if cfg!(target_os = "macos") { 18 } else { 20 };
-    _ = [2, 15, tstp].map(|sig| set_signal(sig, false, Some(forward)));
+    _ = [SIGINT, SIGTERM, SIGTSTP].map(|sig| set_signal(sig, false, Some(forward)));
     let res = parse(&args).and_then(|opt| run(opt, !args.is_empty()));
     std::process::exit(res.unwrap_or_else(|err| {
         log!(LOG_ERR, "{err}");

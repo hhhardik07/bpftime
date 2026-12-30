@@ -120,7 +120,7 @@ pub(crate) mod imp {
             4 | 5 | 18 | 19 => {
                 let (write, sym) = (kind < 18, arg(ctx, usize::from(kind >= 18)));
                 runtime::write(|rt| {
-                    (!rt.session.loaded).then(|| rt.bootstrap(elf::Images::scan()));
+                    _ = (!rt.session.loaded).then(|| rt.bootstrap(elf::Images::scan()))
                 });
                 let rc = runtime::read_symbol(sym, |rt, name| {
                     rt.global(sym, name)

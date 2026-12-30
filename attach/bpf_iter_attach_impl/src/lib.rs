@@ -19,7 +19,7 @@
     target_os = "linux",
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
-use bpftime_runtime::sys::{abi, EFAULT, EINVAL, ENOSPC, EOPNOTSUPP};
+use bpftime_runtime::sys::{abi, abi::EOVERFLOW, EFAULT, EINVAL, ENOSPC, EOPNOTSUPP};
 use bpftime_runtime::{btf::ITER_TASK, *};
 use core::{ffi::CStr, mem::offset_of, ptr::from_mut, sync::atomic::*};
 
@@ -28,7 +28,6 @@ const CAP: usize = 8 << 20;
 const IS_ARM64: usize = cfg!(target_arch = "aarch64") as usize;
 const PT_REGS_BYTES: usize = [168, 336][IS_ARM64];
 const BPF_F_USER_STACK: u64 = 1 << 8;
-const EOVERFLOW: i64 = 75;
 const PROGRAM: i32 = i32::MIN;
 // Sealed memfd header: [0..8] process nonce, [8..12] selector target,
 // [12..52] NUL-terminated program name, [52..56] 8-byte alignment pad.
@@ -385,7 +384,7 @@ fn pidfd(fd: u32) -> Result<i32, i32> {
     let sig_rc = probe(|raw_fd| linux::pidfd_send_signal(raw_fd, 0));
     return_if!(!matches!(sig_rc, 0 | -1), Err(sig_rc));
     // An unreaped zombie still accepts signal 0, and its pidfd is readable.
-    let poll_rc = probe(|raw_fd| linux::ppoll(raw_fd, abi::POLLIN as i16));
+    let poll_rc = probe(|raw_fd| linux::ppoll(raw_fd, abi::POLLIN).0);
     let err = if poll_rc >= 0 { -3 } else { poll_rc };
     (poll_rc == 0).then_some(raw_pid as i32).ok_or(err)
 }

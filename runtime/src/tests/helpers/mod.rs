@@ -6,7 +6,7 @@ extern crate std;
 use super::*;
 use crate::{
     map::dispatch,
-    shm::{handler_manager, lock::ShmLock},
+    shm::handler_manager,
     sys::{os::getpid, task::active as callback_active, EBUSY, EINVAL},
 };
 use core::sync::atomic::{AtomicI32, Ordering::SeqCst};
@@ -18,7 +18,9 @@ mod probe;
 mod sharing;
 mod trace;
 
-use crate::tests::{_exit, preserves_errno, wait};
+#[cfg(target_os = "linux")]
+use crate::tests::_exit;
+use crate::tests::{preserves_errno, wait};
 
 unsafe fn child(body: impl FnOnce() -> bool) -> i32 {
     let pid = unsafe { crate::tests::fork_run(body) };

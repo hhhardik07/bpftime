@@ -3,8 +3,14 @@
 use crate::map::Key;
 use crate::sys::{EEXIST, ENOMEM, ENOTSUP};
 use crate::*;
+use core::ptr::dangling_mut;
 use core::slice::{from_raw_parts, from_raw_parts_mut};
-use core::sync::atomic::{AtomicBool, Ordering::Acquire};
+use core::sync::atomic::{AtomicBool, Ordering::*};
+
+unsafe fn name_bytes<'a>(ptr: Name) -> &'a [u8] {
+    return_if!(ptr.is_null(), &[]);
+    unsafe { CStr::from_ptr(ptr) }.to_bytes()
+}
 
 type CRun = unsafe extern "C" fn(Ptr, Ptr, usize, *mut u64) -> i32;
 #[doc(hidden)]
@@ -45,14 +51,9 @@ impl Attach for CAttach {
         unsafe extern "C" fn dispatch(data: Ptr, mem: Ptr, len: usize, out: *mut u64) -> i32 {
             let out = some_or_return!(unsafe { out.as_mut() }, INVALID);
             let cnt = usize::from(!mem.is_null()) * len;
-            let ptr = if cnt == 0 {
-                core::ptr::dangling_mut()
-            } else {
-                mem.cast()
-            };
-            let (raw, slice) = (data as usize as u64, unsafe {
-                from_raw_parts_mut(ptr, cnt)
-            });
+            let ptr = if cnt == 0 { dangling_mut() } else { mem.cast() };
+            let slice = unsafe { from_raw_parts_mut(ptr, cnt) };
+            let raw = data as usize as u64;
             let res = attach::owner::run_link((raw & 0xffff) as i32, raw >> 16, slice);
             res.map(|val| *out = val).err().unwrap_or(0)
         }
@@ -79,7 +80,6 @@ impl Attach for CAttach {
 fn register_c_ops(ctx: Ptr, types: &[i32], ops: COps, obj: Ptr) -> i32 {
     let bad = ops.attach.is_none() || ops.detach.is_none() || ops.parse.is_none();
     return_if!(bad || types.is_empty(), INVALID);
-    return_if!(types.len() > 64, -ENOMEM as i32);
     with_attach_writer(|guard| {
         let same = |slot: &CAttach| slot.live().is_some_and(|pair| pair.1 == obj);
         return_if!(!obj.is_null() && C_POOL.iter().any(same), -EEXIST as i32);
@@ -128,11 +128,12 @@ export!(unsafe fn bpftime_map_update_elem(
 export!(fn bpftime_close(fd: i32) => unpublish(fd, true, None));
 export!(unsafe fn bpftime_poll_from_ringbuf(
     fd: i32, ctx: Ptr, cb: Option<RingbufFetchCb>,
-) -> i32 => unsafe { poll_ringbuf(fd, ctx, cb) });
+) -> i32 => poll_ringbuf(fd, ctx, cb));
 export!(unsafe fn bpftime_attach_ctx_register_ops(
     ctx: Ptr, types: *const i32, count: usize, ops: Option<&COps>, obj: Ptr,
 ) -> i32 => {
     let ops = some_or_return!(ops.filter(|_| !types.is_null()), INVALID);
+    return_if!(count > 64, -ENOMEM as i32);
     register_c_ops(ctx, unsafe { from_raw_parts(types, count) }, *ops, obj)
 });
 export!(fn bpftime_attach_ctx_init_from_handlers(ctx: Ptr, failed: Option<&mut i32>) -> i32 => {

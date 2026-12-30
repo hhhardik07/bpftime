@@ -3,11 +3,11 @@
 use super::lock::{ShmLock, MAX_TRYLOCK_ATTEMPTS};
 pub(crate) use super::lpm_trie::Trie;
 use super::session;
-use crate::map::Data;
 pub use crate::sys::shm::{contains as bounds, state_mapping};
 use crate::sys::{align_up, shm, ShmSlice, View, EINVAL};
-use crate::{AsyncRing, AsyncSlot, Handler, LogRing, MapPlan, PerfData, RuntimeConfig};
+use crate::{map::Data, AsyncRing, AsyncSlot, Handler, LogRing, MapPlan, PerfData, RuntimeConfig};
 use core::cell::UnsafeCell;
+use core::mem::MaybeUninit;
 use core::sync::atomic::{Ordering::*, *};
 pub(crate) type Pids = [AtomicI32; 1024];
 pub(crate) type Mapped = shm::Region<Header, Handler, AsyncRing>;
@@ -25,7 +25,7 @@ pub fn created() -> bool {
     mapped().is_some_and(|seg| seg.created)
 }
 pub(crate) fn table() -> super::handler_manager::Slots<'static> {
-    mapped().map_or(&[], |seg| seg.table)
+    mapped().map_or(&[], Mapped::table)
 }
 #[allow(unsafe_code)]
 fn create_async_ring(seg: &mut Mapped) -> Option<()> {
@@ -60,8 +60,8 @@ pub(super) fn open_mapped(mode: i32, name: &[u8], cfg: RuntimeConfig) -> Result<
     let (region, created) = shm::open(path, mode, bytes, size_of::<Header>() + 8)?;
     let (len, page) = (region.len, crate::sys::os::getpagesize() as usize);
     let build = || {
-        // Header is zero-valid on creation; openers validate magic before trusting layout.
-        let hdr = unsafe { region.header::<Header>() };
+        // Header is ShmPod (every bit pattern valid); openers validate magic before trusting layout.
+        let hdr = region.header::<Header>()?;
         if created {
             let cnt = (cfg.max_fd_count + 1) & !1;
             hdr.count.store(cnt, Relaxed);
@@ -71,7 +71,7 @@ pub(super) fn open_mapped(mode: i32, name: &[u8], cfg: RuntimeConfig) -> Result<
             hdr.cpus
                 .store(crate::bpftime_possible_cpus() as u32, Relaxed);
             // Exclusive creator initializes `config` before release-publishing `magic`.
-            unsafe { hdr.config.get().write(cfg) };
+            unsafe { (*hdr.config.get()).write(cfg) };
         }
         return_if!(!created && hdr.magic.load(Acquire) != MAGIC, None);
         let (cnt, first) = (hdr.count.load(Acquire), hdr.first.load(Relaxed));
@@ -81,7 +81,7 @@ pub(super) fn open_mapped(mode: i32, name: &[u8], cfg: RuntimeConfig) -> Result<
             || cnt > 1048576;
         let bad_tbl = cnt & 1 != 0 || first != layout(cnt) || first > len - 8;
         return_if!(bad || bad_tbl, None);
-        let mut seg = unsafe { Mapped::new(region, created, cnt, first) };
+        let mut seg = Mapped::new(region, created, cnt, first)?;
         return_if!(seg.created && create_async_ring(&mut seg).is_none(), None);
         let ok = unsafe { seg.attach_queue(seg.ring.load(Acquire), valid_queue) };
         return_if!(!ok, None);
@@ -165,17 +165,31 @@ impl<'a> View<'a, Slab> {
     }
     pub(crate) fn locks(&self) -> &'a [ShmLock] {
         // Reserve initializes exactly this many aligned locks after the header.
-        unsafe { self.slice(size_of::<Slab>(), self.locks) }.unwrap_or_default()
+        unsafe { self.raw_slice(size_of::<Slab>(), self.locks) }.unwrap_or_default()
     }
     pub(crate) fn bytes(&self) -> ShmSlice<'a> {
         // The published slab extent includes the plan's entire data region.
-        ShmSlice(unsafe { self.slice(self.offset, self.plan.bytes) }.unwrap_or_default())
+        ShmSlice(self.slice(self.offset, self.plan.bytes).unwrap_or_default())
     }
     /// The caller selects T from the backend that initialized this payload.
     #[inline(always)]
-    pub(crate) unsafe fn payload<T>(&self) -> Option<View<'a, T>> {
+    pub(crate) fn payload<T: shm::ShmPod>(&self) -> Option<View<'a, T>> {
+        // SAFETY: `T: ShmPod` certifies the reservation's bit patterns and sharing.
         unsafe { View::from_region(core::ptr::NonNull::new(self.data())?, self.plan.bytes, 0) }
     }
+}
+// SAFETY: each header/slot layout has no `Drop` glue, accepts every bit pattern,
+// and exposes only immutable geometry plus atomic words for the view lifetime.
+#[allow(unsafe_code)]
+mod pod {
+    use super::{super::hash::*, super::lpm_trie::*, shm::ShmPod, Header};
+    unsafe impl Sync for Header {}
+    unsafe impl ShmPod for Header {}
+    unsafe impl ShmPod for Bucket {}
+    unsafe impl ShmPod for Map {}
+    unsafe impl ShmPod for Slot {}
+    unsafe impl ShmPod for NodeHdr {}
+    unsafe impl ShmPod for Trie {}
 }
 // The table geometry alone cannot detect incompatible out-of-line payloads.
 // Bump the seed for format changes that preserve sizes and alignments.
@@ -204,8 +218,8 @@ pub(crate) const MAGIC: u64 = {
 // The status words and Handler entries follow the fixed header.
 record! { Header {
     magic: AtomicU64, size: AtomicUsize, first: AtomicUsize, lock: ShmLock, epoch: AtomicU64,
-    config: UnsafeCell<RuntimeConfig>, log: LogRing,
-    clients: Pids, servers: Pids, cpus: AtomicU32, managed: AtomicBool,
+    config: UnsafeCell<MaybeUninit<RuntimeConfig>>, log: LogRing,
+    clients: Pids, servers: Pids, cpus: AtomicU32, managed: AtomicU8,
     page: AtomicUsize, vcpu: [ShmLock;1024], names: [Spill;32], count: AtomicUsize, ring: AtomicUsize,
 } }
 record! { Spill { state: AtomicU32, name: UnsafeCell<[core::ffi::c_char;2048]> } }
@@ -216,7 +230,7 @@ impl Header {
     #[allow(unsafe_code)]
     pub fn config(&self) -> &RuntimeConfig {
         // Only the creator writes config, before release-publishing magic.
-        unsafe { &*self.config.get() }
+        unsafe { (*self.config.get()).assume_init_ref() }
     }
     pub fn vcpus(&self) -> &[ShmLock] {
         self.vcpu

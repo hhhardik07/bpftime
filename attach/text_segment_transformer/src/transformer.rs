@@ -84,16 +84,14 @@ fn init_agent(fallback: Option<&CStr>, resident: Option<&mut MaybeUninit<i32>>) 
     // Preload must share libc with the host to preserve its pthread key slots.
     let injected = MAIN.load(Ordering::Acquire).is_null();
     let handle = if injected && env(c"BPFTIME_AGENT_USE_DLOPEN", |v| v.is_none()) {
-        unsafe { linux::dlmopen(-1, path.as_ptr(), 2) } // LM_ID_NEWLM, RTLD_NOW | RTLD_LOCAL
+        unsafe { linux::dlmopen(-1, path.as_ptr(), sys::abi::RTLD_NOW) } // LM_ID_NEWLM
     } else {
-        unsafe { linux::dlopen(path.as_ptr(), 2) }
+        unsafe { linux::dlopen(path.as_ptr(), sys::abi::RTLD_NOW) }
     };
     return_if!(handle.is_null(), log(4, b"Failed to open agent"));
     let symbol = |name: &CStr| unsafe { linux::dlsym(handle, name.as_ptr()) };
     let flag = symbol(c"bpftime_agent_injected").cast::<AtomicBool>();
-    if let Some(f) = unsafe { flag.as_ref() } {
-        f.store(injected, Ordering::Release);
-    }
+    _ = unsafe { flag.as_ref() }.map(|slot| slot.store(injected, Ordering::Release));
     let setup = symbol(c"_bpftime__setup_syscall_trace_callback");
     let mut hook = get_call_hook();
     if setup.is_null() {
@@ -131,26 +129,31 @@ fn patch_segments(excluded: Option<&CStr>) -> bool {
         unsafe { linux::MappedRegion::map(addr, len, prot, flags, -1) }
             .filter(|m| m.as_ptr() as usize == addr)
     };
-    let (map, len, perm, message): (_, _, _, &[u8]) = if let Some(page) = exact(0, PAGE, 7, 0x32) {
-        unsafe { linux::write_page(page.as_ptr(), COUNT, &jump) };
-        (page, PAGE, 4, b"Page zero setted up..")
-    } else {
-        let mut addrs = (0x10000..0x10000000usize).step_by(0x10000);
-        let low = some_or_return!(addrs.find_map(|a| exact(a, LOW_SIZE, 3, 0x100022)), false);
-        // Fresh, private, zero-filled RW mapping. Publish only after both writes.
-        fill_slots(unsafe { &mut *low.as_ptr().cast() }, &jump);
-        (low, LOW_SIZE, 5, b"Using rootless low syscall trampoline")
-    };
+    use sys::abi::*;
+    let (rw, rx) = (PROT_READ | PROT_WRITE, PROT_READ | PROT_EXEC);
+    let (rwx, anon) = (rw | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS);
+    let (map, len, perm, message): (_, _, _, &[u8]) =
+        if let Some(page) = exact(0, PAGE, rwx, anon | MAP_FIXED) {
+            unsafe { linux::write_page(page.as_ptr(), COUNT, &jump) };
+            (page, PAGE, PROT_EXEC, b"Page zero setted up..")
+        } else {
+            let mut addrs = (0x10000..0x10000000usize).step_by(0x10000);
+            let flags = anon | MAP_FIXED_NOREPLACE;
+            let low = some_or_return!(addrs.find_map(|a| exact(a, LOW_SIZE, rw, flags)), false);
+            // Fresh, private, zero-filled RW mapping. Publish only after both writes.
+            fill_slots(unsafe { &mut *low.as_ptr().cast() }, &jump);
+            (low, LOW_SIZE, rx, b"Using rootless low syscall trampoline")
+        };
     return_if!(!mprotect(map.as_ptr(), len, perm), false);
     log(2, message);
     let base = map.leak(); // Rewritten calls need the trampoline for process lifetime.
     let own = setup_syscall_tracer as Addr as usize;
-    let skip = syscall_addr as *const u8;
+    let skip = syscall_addr as *const () as usize;
     executable::scan(excluded, |range, perm| {
         let overlaps = base != 0 && range.start < base + LOW_SIZE && range.end > base;
         return_if!(range.contains(&own) || overlaps);
         let p = range.start as *mut u8;
-        if !mprotect(p, range.len(), 7) {
+        if !mprotect(p, range.len(), rwx) {
             return log(4, b"Skipping syscall rewrite of segment");
         }
         // End the read borrow before either store. Only the decoded operands

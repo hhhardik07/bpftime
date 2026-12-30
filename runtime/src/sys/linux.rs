@@ -38,14 +38,14 @@ pub unsafe fn raw(nr: usize, [a, b, c, d, e, f]: [usize; 6]) -> isize {
 
 macro_rules! raw_fn {
     () => {};
-    ($(#[$m:meta])* pub fn $n:ident($($a:ident: $t:ty),*) -> $r:ty
+    ($(#[$m:meta])* $vis:vis fn $n:ident($($a:ident: $t:ty),*) -> $r:ty
         => $s:ident($($e:expr),*); $($x:tt)*) => {
-        $(#[$m])* pub fn $n($($a: $t),*) -> $r { unsafe { crate::sys!($s $(,$e)*) as $r } }
+        $(#[$m])* $vis fn $n($($a: $t),*) -> $r { unsafe { crate::sys!($s $(,$e)*) as $r } }
         raw_fn!($($x)*);
     };
-    ($(#[$m:meta])* pub unsafe fn $n:ident($($a:ident: $t:ty),*) -> $r:ty
+    ($(#[$m:meta])* $vis:vis unsafe fn $n:ident($($a:ident: $t:ty),*) -> $r:ty
         => $s:ident($($e:expr),*); $($x:tt)*) => {
-        $(#[$m])* pub unsafe fn $n($($a: $t),*) -> $r { unsafe { crate::sys!($s $(,$e)*) as $r } }
+        $(#[$m])* $vis unsafe fn $n($($a: $t),*) -> $r { unsafe { crate::sys!($s $(,$e)*) as $r } }
         raw_fn!($($x)*);
     };
 }
@@ -54,6 +54,7 @@ raw_fn! {
     pub fn euid() -> u32 => SYS_GETEUID();
     pub fn tid() -> i32 => SYS_GETTID();
     pub fn close(fd: i32) -> i32 => SYS_CLOSE(fd);
+    pub fn unlink_at(fd: i32, path: &CStr, flags: i32) -> i32 => SYS_UNLINKAT(fd, path.as_ptr(), flags);
     pub fn unlink(path: &CStr) -> i32 => SYS_UNLINKAT(AT_FDCWD, path.as_ptr(), 0);
     pub fn kill(pid: i32, sig: i32) -> isize => SYS_KILL(pid, sig);
     pub fn ftruncate(fd: i32, len: usize) -> isize => SYS_FTRUNCATE(fd, len);
@@ -69,9 +70,12 @@ raw_fn! {
     /// `arg` must satisfy the kernel ABI for `req`.
     pub unsafe fn ioctl_arg(fd: i32, req: usize, arg: usize) -> i32 => SYS_IOCTL(fd, req, arg);
     pub fn getrandom(buf: &mut [u8]) -> isize => SYS_GETRANDOM(buf.as_mut_ptr(), buf.len());
+    pub(crate) fn getrandom_nb(buf: &mut [u8]) -> isize
+        => SYS_GETRANDOM(buf.as_mut_ptr(), buf.len(), GRND_NONBLOCK);
     pub fn pwrite(fd: i32, data: &[u8], off: usize) -> isize
         => SYS_PWRITE64(fd, data.as_ptr(), data.len(), off);
     pub fn pidfd_send_signal(fd: i32, sig: i32) -> isize => SYS_PIDFD_SEND_SIGNAL(fd, sig);
+    pub fn set_ptracer(pid: usize) -> isize => SYS_PRCTL(PR_SET_PTRACER, pid);
     pub fn raise(sig: i32) -> i32 => SYS_TGKILL(pid(), tid(), sig);
     pub fn readlink(path: &CStr, buf: &mut [u8]) -> isize
         => SYS_READLINKAT(AT_FDCWD, path.as_ptr(), buf.as_mut_ptr(), buf.len());
@@ -98,13 +102,14 @@ pub fn vm_read(pid: i32, addr: u64, buf: &mut [u8]) -> bool {
 }
 pub fn fcntl(fd: i32, cmd: usize, arg: isize) -> isize {
     // Restrict to scalar commands so callers cannot pass pointer-taking fcntl ops safely.
-    let ok = [F_DUPFD_CLOEXEC, F_ADD_SEALS, F_GET_SEALS].map(|c| c as usize);
+    let ok = [F_DUPFD, F_GETFD, F_DUPFD_CLOEXEC, F_ADD_SEALS, F_GET_SEALS].map(|c| c as usize);
     return_if!(!ok.contains(&cmd), -EINVAL as isize);
     unsafe { crate::sys!(SYS_FCNTL, fd, cmd, arg) }
 }
-pub fn ppoll(fd: i32, events: i16) -> isize {
+pub fn ppoll(fd: i32, events: i16) -> (isize, i16) {
     let mut pollfd = [fd, i32::from(events)]; // struct pollfd { fd, events, revents: 0 }
-    unsafe { crate::sys!(SYS_PPOLL, pollfd.as_mut_ptr(), 1, [0i64; 2].as_ptr()) }
+    let rc = unsafe { crate::sys!(SYS_PPOLL, pollfd.as_mut_ptr(), 1, [0i64; 2].as_ptr()) };
+    (rc, (pollfd[1] >> 16) as i16)
 }
 pub fn memfd_create(name: &CStr, flags: usize) -> Result<OwnedFd, i32> {
     let fd = unsafe { crate::sys!(SYS_MEMFD_CREATE, name.as_ptr(), flags) } as i32;
@@ -150,8 +155,9 @@ impl OwnedFd {
     }
     pub fn entries(&self, mut visit: impl FnMut(&CStr)) {
         let (mut buf, ro, no) = ([0u8; 4096], DIRENT64_RECLEN_OFF, DIRENT64_NAME_OFF);
-        let p = buf.as_mut_ptr();
-        while let n @ 1.. = unsafe { crate::sys!(SYS_GETDENTS64, self.0, p, 4096) } {
+        loop {
+            let n = unsafe { crate::sys!(SYS_GETDENTS64, self.0, buf.as_mut_ptr(), 4096) };
+            return_if!(n <= 0);
             let mut data = buf.get(..n as usize).unwrap_or_default();
             let mut next = || {
                 let len = u16::from_ne_bytes(data.get(ro..ro + 2)?.try_into().ok()?);
@@ -223,12 +229,6 @@ impl MappedRegion {
     pub fn leak(self) -> usize {
         core::mem::ManuallyDrop::new(self).0
     }
-    /// # Safety
-    /// Non-null `*ptr` with `*len` must come from `leak` and be reclaimed once.
-    pub unsafe fn take(ptr: &mut Addr, len: &mut usize) -> Option<Self> {
-        let addr = core::mem::replace(ptr, core::ptr::null_mut()) as usize;
-        (addr != 0).then_some(Self(addr, core::mem::replace(len, 0)))
-    }
 }
 impl Drop for MappedRegion {
     fn drop(&mut self) {
@@ -236,15 +236,15 @@ impl Drop for MappedRegion {
     }
 }
 
-pub fn read(fd: i32, buf: &mut [u8]) -> usize {
+pub fn read_raw(fd: i32, buf: &mut [u8]) -> isize {
     let (p, n) = (buf.as_mut_ptr(), buf.len());
     loop {
-        match unsafe { crate::sys!(SYS_READ, fd, p, n) } {
-            k if k > 0 => return k as usize,
-            k if k == -EINTR => continue,
-            _ => return 0,
-        }
+        let rc = unsafe { crate::sys!(SYS_READ, fd, p, n) };
+        return_if!(rc != -EINTR, rc);
     }
+}
+pub fn read(fd: i32, buf: &mut [u8]) -> usize {
+    read_raw(fd, buf).max(0) as usize
 }
 
 // Most maps records fit in the stack window; long paths and map_files spill here.
@@ -284,17 +284,19 @@ pub fn stat_id(&[d, ino, ..]: &[u64; 6]) -> Id {
     let maj = (d >> 8 & 0xfff) | (d >> 32 & 0xfffff000);
     [ino, maj, (d & 0xff) | (d >> 12 & 0xffffff00)]
 }
-fn map_ro(fd: &OwnedFd, min: usize, max: usize, err: i32) -> Result<MappedRegion, i32> {
+fn with_ro<R>(fd: &OwnedFd, lim: (usize, usize), err: i32, run: impl FnOnce(&[u8]) -> R) -> Res<R> {
     let len = stat(fd.as_raw(), c"").ok_or(err)?[5] as usize;
-    return_if!(!(min..=max).contains(&len), Err(err));
-    MappedRegion::map_fresh(len, PROT_READ, MAP_PRIVATE, Some(fd), 0).map_err(|_| -ENOMEM)
+    return_if!(!(lim.0..=lim.1).contains(&len), Err(err));
+    let mem = MappedRegion::map_fresh(len, PROT_READ, MAP_PRIVATE, Some(fd), 0);
+    let mem = mem.ok().filter(|reg| reg.0 != 0).ok_or(-ENOMEM)?;
+    // SAFETY: `mem` is a non-null private read-only mapping of `len` bytes alive for `run`.
+    let bytes = unsafe { core::slice::from_raw_parts(mem.as_ptr(), mem.1) };
+    Ok(run(bytes))
 }
 pub(crate) fn with_ro_file<R>(path: &CStr, min: usize, run: impl FnOnce(&[u8]) -> R) -> Option<R> {
     // The private view outlives the file but not its mapping.
-    let map = map_ro(&OwnedFd::open(path, 0)?, min, isize::MAX as usize, -EINVAL).ok()?;
-    return_if!(map.0 == 0, None);
-    let bytes = unsafe { core::slice::from_raw_parts(map.as_ptr(), map.1) };
-    Some(run(bytes))
+    let file = OwnedFd::open(path, 0)?;
+    with_ro(&file, (min, isize::MAX as usize), -EINVAL, run).ok()
 }
 /// Allocate a private zero-filled anonymous page-aligned buffer for the scope of `visit`.
 pub fn with_anon<R>(len: usize, visit: impl FnOnce(&mut [u8]) -> R) -> Res<R> {
@@ -307,10 +309,7 @@ pub fn with_sealed_map<R>(fd: i32, max: usize, visit: impl FnOnce(&[u8]) -> R) -
     let pin = (dup >= 0).then_some(OwnedFd(dup)).ok_or(err)?;
     let sealed = fcntl(pin.as_raw(), F_GET_SEALS as usize, 0) & 15 == 15;
     return_if!(!sealed, Err(err));
-    let mem = map_ro(&pin, 1, max, err)?;
-    // SAFETY: `pin` is sealed against shrink/grow/write before stat, so [0..len) is immutable.
-    let bytes = unsafe { core::slice::from_raw_parts(mem.as_ptr(), mem.1) };
-    Ok(visit(bytes))
+    with_ro(&pin, (1, max), err, visit)
 }
 
 /// Return `(base, bytes)` for the immutable kernel-mapped vDSO ELF64 image.

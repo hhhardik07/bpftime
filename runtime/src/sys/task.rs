@@ -2,6 +2,8 @@
 use super::{lock::Bss, platform};
 use core::mem::{DropGuard, MaybeUninit};
 use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU32, AtomicU64, Ordering::*};
+#[cfg(target_os = "linux")]
+use core::sync::atomic::{AtomicU8, AtomicUsize};
 use core::{cell::*, ffi::*, ptr::*};
 
 pub(crate) const MAX_THREADS: usize = 16384;
@@ -49,18 +51,33 @@ const _: () = assert!(size_of::<CallbackCells>() == size_of::<Callbacks>());
 pub(crate) struct Process {
     pub pid: AtomicU32,
     pub host_pid: AtomicU32,
+    #[cfg(target_os = "macos")]
     pub comm: AtomicPtr<c_char>,
-    #[cfg(any(test, target_os = "linux"))]
-    pub path: UnsafeCell<[u8; 4097]>,
+    #[cfg(target_os = "linux")]
+    pub comm_len: AtomicUsize,
+    #[cfg(target_os = "linux")]
+    pub comm: [AtomicU8; 256],
     pub cgroup: AtomicU64,
     pub dev: AtomicU64,
     pub ino: AtomicU64,
     pub fork_gen: AtomicU32,
     pub fork_ready: AtomicBool,
 }
-// Only the winner of the comm claim writes path, before publishing the basename.
-unsafe impl Sync for Process {}
-pub(crate) static PROCESS: Process = unsafe { core::mem::zeroed() };
+pub(crate) static PROCESS: Process = Process {
+    pid: AtomicU32::new(0),
+    host_pid: AtomicU32::new(0),
+    #[cfg(target_os = "macos")]
+    comm: AtomicPtr::new(null_mut()),
+    #[cfg(target_os = "linux")]
+    comm_len: AtomicUsize::new(0),
+    #[cfg(target_os = "linux")]
+    comm: [const { AtomicU8::new(0) }; 256],
+    cgroup: AtomicU64::new(0),
+    dev: AtomicU64::new(0),
+    ino: AtomicU64::new(0),
+    fork_gen: AtomicU32::new(0),
+    fork_ready: AtomicBool::new(false),
+};
 record!(PerfSample {
     pid: i32, tid: i32, fsbase: u64, stack_rsp: usize, stack_data: *const u8, stack_len: usize, comm: *const c_char, ktime_ns: u64,
     has_cookie: bool, attach_cookie: u64, func_ip: u64, task_flags: u32, nr_threads: u32,
@@ -240,6 +257,11 @@ pub(crate) fn active() -> bool {
 pub extern "C" fn bpftime_callback_state() -> *mut Callbacks {
     local().map_or(null_mut(), |loc| from_ref(&loc.callbacks).cast_mut().cast())
 }
+/// Atomically update this thread's signal-handler nesting depth without raw pointer casts.
+pub fn swap_signal_depth(next: Option<u32>) -> Option<u32> {
+    let depth = &local()?.callbacks.signal_depth;
+    Some(depth.replace(next.unwrap_or_else(|| depth.get().wrapping_add(1))))
+}
 /// Run `f` inside the outermost callback guard, returning `Err(arg)` if already active.
 pub fn with_callback<A, R>(arg: A, f: impl FnOnce(A) -> R) -> Result<R, A> {
     let off = super::process_attach_callbacks_suppressed.load(Acquire);
@@ -292,18 +314,22 @@ pub fn with_override(run: impl FnOnce()) -> Option<u64> {
 pub fn suppress_callbacks(value: bool) -> bool {
     local().is_none_or(|loc| loc.callbacks.suppressed.replace(value))
 }
-// Called only by the child fork handler.
-/// # Safety
-/// Called only by the child fork handler while the child is single-threaded.
-pub(crate) unsafe fn reset_identity() {
-    // The survivor keeps its active callback, execution scope and pinned frames.
+/// Reset process-wide cached identities after fork.
+pub(crate) fn reset_process() {
     let _ = [&PROCESS.pid, &PROCESS.host_pid].map(|atom| atom.store(0, Relaxed));
     let _ = [&PROCESS.cgroup, &PROCESS.ino, &PROCESS.dev].map(|atom| atom.store(0, Relaxed));
+    #[cfg(target_os = "macos")]
     PROCESS.comm.store(Default::default(), Relaxed);
+    #[cfg(target_os = "linux")]
+    PROCESS.comm_len.store(0, Relaxed);
     PROCESS.fork_gen.fetch_add(1, Relaxed);
-    // Do not claim a parent's slot just to discard it.
+}
+/// # Safety
+/// Called only by the child fork handler while no sibling threads exist.
+pub(crate) unsafe fn reset_fork_slots() {
     let guard = tls_guard();
     let survivor = guard.load(Acquire);
+    // Do not claim a parent's slot just to discard it.
     for slot in &THREADS {
         let old = slot.owner.load(Relaxed);
         if eq(slot, survivor) {

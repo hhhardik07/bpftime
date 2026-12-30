@@ -34,13 +34,14 @@ pub fn host_errno() -> i32 {
     errno_slot().get()
 }
 
+pub use atomic::store_bytes;
 pub(crate) use atomic::*;
 #[cfg(target_os = "linux")]
 pub use linux::raw;
-pub use shm::close;
 #[cfg(all(test, target_os = "linux"))]
 pub(crate) use shm::span;
 pub(crate) use shm::View;
+pub use shm::{close, dead};
 
 // Target UAPI errno values returned through the C ABI, never host errno.
 pub use abi::{
@@ -50,17 +51,14 @@ pub use abi::{
 
 #[cfg(target_os = "linux")]
 pub(crate) fn bloom_seed() -> u32 {
-    let mut seed = 0u32;
-    let addr = &raw mut seed as usize;
-    let rc = unsafe { crate::sys!(SYS_GETRANDOM, addr, 4, abi::GRND_NONBLOCK) };
-    return_if!(rc == 4, seed);
+    let mut bytes = [0u8; 4];
+    return_if!(
+        linux::getrandom_nb(&mut bytes) == 4,
+        u32::from_ne_bytes(bytes)
+    );
     // Reuse the clock, sequence and stack mix when nonblocking entropy is unavailable.
-    os::seed(seed.into(), addr as u64) as u32
+    os::seed(0) as u32
 }
 pub fn align_up(n: usize, align: usize) -> Option<usize> {
     n.checked_next_multiple_of(align)
-}
-#[inline(always)]
-pub(crate) unsafe fn atom64<'a>(p: *const u64) -> &'a core::sync::atomic::AtomicU64 {
-    unsafe { core::sync::atomic::AtomicU64::from_ptr(p.cast_mut()) }
 }

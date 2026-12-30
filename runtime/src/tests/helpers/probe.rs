@@ -107,7 +107,7 @@ fixture!(isolated, probe_writes_preserve_runtime_tables, || unsafe {
     for dst in [
         (&raw mut (*task).comm).cast::<u8>(),
         task.add(1).cast(),
-        PROCESS.path.get().cast(),
+        core::ptr::from_ref(&PROCESS).cast(),
     ] {
         let before = dst.read();
         let value = !before;

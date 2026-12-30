@@ -127,7 +127,7 @@ fn decode(code: &[u8]) -> Option<(usize, Effect)> {
 
 // Offsets are relative to this window. End the read borrow before either store.
 type Patch = (usize, Option<(usize, u32)>);
-pub(super) fn next_patch(code: &[u8], base: usize, skip: *const u8) -> Option<Patch> {
+pub(super) fn next_patch(code: &[u8], base: usize, skip: usize) -> Option<Patch> {
     let (mut candidate, mut offset) = (None, 0);
     while offset < code.len() {
         let rest = &code[offset..];
@@ -135,7 +135,7 @@ pub(super) fn next_patch(code: &[u8], base: usize, skip: *const u8) -> Option<Pa
         let (size, effect) =
             decode(rest).or_else(|| (rest.len() >= 15).then_some((1, Invalidate)))?;
         candidate = match effect {
-            Syscall if rest.as_ptr() != skip && (base == 0 || candidate.is_some()) => {
+            Syscall if rest.as_ptr() as usize != skip && (base == 0 || candidate.is_some()) => {
                 return Some((offset, candidate));
             }
             MovImm32 if base != 0 => {
@@ -159,7 +159,7 @@ mod tests {
 
     const STUB: [u8; 7] = [0xb8, 39, 0, 0, 0, 0x0f, 5];
     fn scan(bytes: &[u8]) -> Option<Patch> {
-        next_patch(bytes, 0x10000, core::ptr::null())
+        next_patch(bytes, 0x10000, 0)
     }
 
     #[test]
@@ -178,8 +178,11 @@ mod tests {
             0x48, 0xc7, 0xc0, 39, 0, 0, 0, 0x49, 0x89, 0xca, 0x90, 0x0f, 5,
         ];
         assert_eq!(scan(&stub), Some((11, Some((3, 0x10270)))));
-        assert_eq!(next_patch(&stub, 0, core::ptr::null()), Some((11, None)));
-        assert_eq!(next_patch(&stub, 0x10000, stub[11..].as_ptr()), None);
+        assert_eq!(next_patch(&stub, 0, 0), Some((11, None)));
+        assert_eq!(
+            next_patch(&stub, 0x10000, stub[11..].as_ptr() as usize),
+            None
+        );
         for &op in &[
             &[0x49, 0x90][..],
             &[0x41, 0x90],
@@ -212,7 +215,7 @@ mod tests {
     fn resynchronizes_after_overlong_prefixes_but_ignores_a_truncated_operand() {
         let bytes = [&[0x66; 16][..], &[0x90], &STUB].concat();
         assert_eq!(scan(&bytes), Some((22, Some((18, 0x10270)))));
-        assert_eq!(next_patch(&[0xb8, 0x0f, 5], 0, core::ptr::null()), None);
+        assert_eq!(next_patch(&[0xb8, 0x0f, 5], 0, 0), None);
     }
 
     #[test]
@@ -248,11 +251,11 @@ mod tests {
                 scan(&[op, &STUB].concat()),
                 Some((n + 5, Some((n + 1, 0x10270))))
             );
-            assert_eq!(next_patch(op, 0, core::ptr::null()), None);
+            assert_eq!(next_patch(op, 0, 0), None);
         }
         // An out-of-range syscall number clears the candidate without aborting the scan.
         let high_nr = [&[0xb8, 0, 2, 0, 0][..], &STUB].concat();
         assert_eq!(scan(&high_nr), Some((10, Some((6, 0x10270)))));
-        assert_eq!(next_patch(&STUB, usize::MAX - 8, core::ptr::null()), None);
+        assert_eq!(next_patch(&STUB, usize::MAX - 8, 0), None);
     }
 }

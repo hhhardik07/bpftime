@@ -2,7 +2,7 @@
 #![allow(unsafe_code)]
 //! Sole unsafe FFI boundary for `bpftime` and `bpftimetool`.
 use crate::{shm_json, Result};
-use bpftime_runtime::*;
+use bpftime_runtime::{sys::abi::*, *};
 use std::os::unix::{ffi::OsStrExt, process::CommandExt};
 use std::ptr::NonNull;
 use std::{ffi::*, io, process::Command};
@@ -16,16 +16,13 @@ struct GErr(u32, i32, Text);
 #[cfg(frida)]
 type Err = Option<NonNull<GErr>>;
 
+pub use bpftime_runtime::sys::os::kill as kill_pid;
+#[cfg(frida)]
 unsafe extern "C" {
-    #[link_name = "kill"]
-    pub safe fn kill_pid(pid: i32, sig: i32) -> i32;
-    #[cfg(frida)]
     safe fn frida_init();
-    #[cfg(frida)]
     safe fn frida_deinit();
-    #[cfg(frida)]
     safe fn frida_injector_new() -> Ptr;
-    #[cfg(all(frida, target_os = "linux", target_arch = "x86_64"))]
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     safe fn frida_injector_new_inprocess() -> Ptr;
 }
 extern "C" {
@@ -63,9 +60,10 @@ extern "C" {
 // Process, signal, and async-signal-safe pre_exec hooks.
 pub fn set_signal(sig: i32, ignore: bool, func: Option<extern "C" fn(i32)>) -> io::Result<bool> {
     let raw = func.map_or(usize::from(ignore), |cb| cb as usize);
-    match unsafe { signal(sig, raw) } {
+    let prev = unsafe { signal(sig, raw) };
+    match prev {
         usize::MAX => Err(io::Error::last_os_error()),
-        prev => Ok(prev == 1),
+        _ => Ok(prev == 1),
     }
 }
 
@@ -75,13 +73,15 @@ pub fn spawn_setup(cmd: &mut Command, env: Vec<CString>, keep_pipe: bool, mode: 
     envp.push(0);
     let hook = move || {
         let (_keep, addr) = ((&env, mode), NonNull::from(envp.as_slice()).addr().get());
-        keep_pipe.then(|| set_signal(13, true, None)).transpose()?;
+        keep_pipe
+            .then(|| set_signal(SIGPIPE, true, None))
+            .transpose()?;
         #[cfg(target_os = "linux")]
         {
             unsafe { environ = addr };
             // Allow same-UID `bpftime detach` (including child helpers) under Yama ptrace_scope=1.
             match mode {
-                1 => _ = unsafe { sys!(SYS_PRCTL, 0x5961_6d61, usize::MAX) },
+                1 => _ = linux::set_ptracer(usize::MAX),
                 #[cfg(all(frida, target_arch = "x86_64"))]
                 2 => _ = ptrace_x86::pt(0, 0, 0, 0),
                 _ => {}
@@ -114,8 +114,10 @@ fn c_json(txt: Option<&CStr>, func: impl FnOnce(&OsStr) -> Result<()>) -> i32 {
     let Err(err) = os.ok_or_else(|| "null input".into()).and_then(func) else {
         return 0;
     };
-    let io_err = err.downcast_ref::<io::Error>();
-    errno_slot().set(io_err.and_then(io::Error::raw_os_error).unwrap_or(22));
+    let code = err
+        .downcast_ref::<io::Error>()
+        .and_then(io::Error::raw_os_error);
+    errno_slot().set(code.unwrap_or(EINVAL as i32));
     -1
 }
 /// # Safety
@@ -199,26 +201,28 @@ mod ptrace_x86 {
         let mut raw = 0i32;
         loop {
             let res = unsafe { sys!(SYS_WAIT4, pid, NonNull::from(&mut raw).addr().get()) };
-            if res != -sys::abi::EINTR {
+            if res != -EINTR {
                 return (res == pid as isize).then_some(raw);
             }
         }
     }
     fn raw_pt(pid: i32, op: i32, addr: usize, dat: usize) -> i64 {
-        unsafe { syscall(101, op as i64, pid as i64, addr, dat) }
+        unsafe { syscall(SYS_PTRACE as i64, op as i64, pid as i64, addr, dat) }
     }
     pub fn pt(pid: i32, op: i32, addr: usize, dat: usize) -> bool {
-        matches!(op, 0 | 5 | 7 | 17) && raw_pt(pid, op, addr, dat) == 0
+        const OPS: [i32; 4] = [PTRACE_TRACEME, PTRACE_POKEDATA, PTRACE_CONT, PTRACE_DETACH];
+        OPS.contains(&op) && raw_pt(pid, op, addr, dat) == 0
     }
     pub fn pt_regs(pid: i32, set: bool, regs: &mut Regs) -> bool {
-        let dst = NonNull::from(regs).addr().get();
-        raw_pt(pid, 12 + i32::from(set), 0, dst) == 0
+        let op = [PTRACE_GETREGS, PTRACE_SETREGS][usize::from(set)];
+        raw_pt(pid, op, 0, NonNull::from(regs).addr().get()) == 0
     }
     pub fn pt_siginfo(pid: i32, info: &mut [i32; 32]) -> bool {
-        raw_pt(pid, 0x4202, 0, NonNull::from(info).addr().get()) == 0
+        raw_pt(pid, PTRACE_GETSIGINFO, 0, NonNull::from(info).addr().get()) == 0
     }
     pub fn pt_xstate(pid: i32, buf: &mut [u8], set: bool) -> Option<usize> {
-        let (op, mut iov) = (0x4204 + i32::from(set), io::IoSliceMut::new(buf));
+        let op = [PTRACE_GETREGSET, PTRACE_SETREGSET][usize::from(set)];
+        let mut iov = io::IoSliceMut::new(buf);
         (raw_pt(pid, op, 0x202, NonNull::from(&mut iov).addr().get()) == 0).then_some(iov.len())
     }
     pub fn peek(pid: i32, req: i32, addr: usize) -> Option<usize> {
@@ -244,8 +248,9 @@ mod ptrace_x86 {
     #[no_mangle]
     pub unsafe extern "C" fn __wrap_ptrace(req: i32, pid: i32, addr: usize, dat: Ptr) -> i64 {
         let live = dat.filter(|_| pid == ACTIVE_PID.load(Ordering::Acquire));
-        let mut slot = live.filter(|_| req == 13).map(NonNull::cast::<Regs>);
-        if let Some(ptr) = live.filter(|_| req == 0x4205 && addr == 1) {
+        let set_regs = req == PTRACE_SETREGS;
+        let mut slot = live.filter(|_| set_regs).map(NonNull::cast::<Regs>);
+        if let Some(ptr) = live.filter(|_| req == PTRACE_SETREGSET && addr == 1) {
             let iov: &RegIov = unsafe { ptr.cast().as_ref() };
             slot = iov.0.filter(|_| iov.1 >= size_of::<Regs>());
         }

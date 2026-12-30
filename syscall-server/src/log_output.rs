@@ -5,11 +5,8 @@ use super::*;
 use core::sync::atomic::{AtomicBool, Ordering::*};
 
 const CAP: usize = 5 << 20;
-const NONBLOCK: i64 = bpftime_runtime::sys::abi::O_NONBLOCK as i64;
-const PIPE: u32 = 0o010000;
-const TTY: u32 = 0o020000;
-const REG: u32 = 0o100000;
-const SOCKET: u32 = 0o140000;
+const NONBLOCK: i64 = abi::O_NONBLOCK as i64;
+use abi::{S_IFCHR as TTY, S_IFIFO as PIPE, S_IFREG as REG, S_IFSOCK as SOCKET};
 
 pub(super) static ENABLED: AtomicBool = AtomicBool::new(false);
 
@@ -25,8 +22,9 @@ pub struct Output<const N: usize> {
 }
 
 fn writable(fd: i64) -> bool {
-    let mut p = PollFd(fd as i32, 4, 0);
-    io(Io::Poll(&mut p, &mut [0; 2])) == 1 && p.2 & (4 | 8 | 16 | 32) == 4
+    use abi::{POLLERR, POLLHUP, POLLNVAL, POLLOUT};
+    let (rc, revents) = ppoll(fd as i32, POLLOUT);
+    rc == 1 && revents & (POLLOUT | POLLERR | POLLHUP | POLLNVAL) == POLLOUT
 }
 
 impl<const N: usize> Output<N> {
@@ -50,11 +48,11 @@ impl<const N: usize> Output<N> {
             return_if!(io(Io::Rename(path, old)) != 0, None);
             self.file = None;
         }
-        // WRONLY | CREAT | APPEND | NONBLOCK | NOFOLLOW
-        let fd = sys::open_cstr(path, 1 | 0o100 | 0o2000 | NONBLOCK | NOFOLLOW, 0o666).ok()?;
+        let fl = (abi::O_WRONLY | abi::O_CREAT | abi::O_APPEND | abi::O_NOFOLLOW) as i64 | NONBLOCK;
+        let fd = sys::open_cstr(path, fl, 0o666).ok()?;
         return_if!(io(Io::Lock(fd.0)) != 0, None);
         let st = stat(fd.0 as i32, c"", 0).ok().filter(|&s| kind(s) == REG)?;
-        let cur = stat(AT_FDCWD as i32, path, 0x100).ok()?;
+        let cur = stat(AT_FDCWD as i32, path, abi::AT_SYMLINK_NOFOLLOW).ok()?;
         return_if!(st[..2] != cur[..2], None);
         self.remaining = CAP.saturating_sub(st[5] as usize);
         return_if!(self.remaining < required, None);
@@ -108,10 +106,11 @@ impl<const N: usize> Output<N> {
     // after ppoll cannot raise SIGPIPE, and stderr's flags never change.
     fn private_fd(&self) -> Option<Fd> {
         return_if!(self.kind == PIPE && !writable(2), None);
-        let acc = if self.kind == PIPE { 2 } else { 1 };
+        let acc = [abi::O_WRONLY, abi::O_RDWR][usize::from(self.kind == PIPE)] as i64;
+        let flags = acc | NONBLOCK | abi::O_NOCTTY as i64;
         let fd = match self.kind {
-            REG => Fd::new(io(Io::DupFd(2, true, 3))).ok()?,
-            _ => sys::open_cstr(c"/proc/self/fd/2", acc | NONBLOCK | 0o400, 0).ok()?,
+            REG => Fd::new(os_fcntl(2, abi::F_DUPFD_CLOEXEC as usize, 3) as i64).ok()?,
+            _ => sys::open_cstr(c"/proc/self/fd/2", flags, 0).ok()?,
         };
         (kind(stat(fd.0 as i32, c"", 0).ok()?) == self.kind).then_some(fd)
     }

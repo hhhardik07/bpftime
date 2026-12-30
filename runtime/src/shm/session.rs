@@ -5,8 +5,8 @@ use crate::sys::task::{slot_index, tp, MAX_THREADS, SUPPORTED, ZERO_STACK};
 #[cfg(target_os = "linux")]
 use crate::sys::ENOSPC;
 use crate::sys::{lock::Bss, EBUSY};
+use crate::RuntimeConfig;
 use crate::{apply_config, bind_log_ring, bootstrap, AsyncRule, BootstrapConfig};
-use crate::{Name, RuntimeConfig, INVALID};
 use core::ffi::{c_char, CStr};
 use core::mem::MaybeUninit;
 use core::ptr::{from_mut, from_ref};
@@ -18,12 +18,12 @@ pub fn path<'a>(buf: &'a mut [u8; 265], name: &[u8]) -> Result<&'a CStr, i32> {
     let name = name.strip_prefix(b"/").unwrap_or(name);
     let invalid = matches!(name, b"" | b"." | b"..") || name.contains(&b'/');
     return_if!(invalid || name.len() > 255, Err(crate::INVALID));
-    let pre: &[u8] = if cfg!(target_os = "linux") {
+    const PRE: &[u8] = if cfg!(target_os = "linux") {
         b"/dev/shm/"
     } else {
         b"/"
     };
-    let bytes = pre.iter().chain(name).chain(&[0]);
+    let bytes = PRE.iter().chain(name).chain(&[0]);
     buf.iter_mut().zip(bytes).for_each(|(dst, src)| *dst = *src);
     CStr::from_bytes_until_nul(buf).map_err(|_| crate::INVALID)
 }
@@ -167,12 +167,13 @@ pub(crate) fn update_pid(slots: &[AtomicI32], pid: i32, insert: bool) -> bool {
 static BOOT: Bss<MaybeUninit<BootstrapConfig>> = Bss::new(MaybeUninit::zeroed());
 static LOCAL: Bss<MaybeUninit<RuntimeConfig>> = Bss::new(MaybeUninit::zeroed());
 static MODE_BIAS: AtomicI32 = AtomicI32::new(0);
-pub fn agent_config() -> *const BootstrapConfig {
-    BOOT.0.get().cast()
+#[allow(unsafe_code)]
+pub fn boot_config() -> &'static BootstrapConfig {
+    unsafe { &*BOOT.0.get().cast() }
 }
 #[allow(unsafe_code)]
-pub(crate) fn boot_config() -> &'static BootstrapConfig {
-    unsafe { &*BOOT.0.get().cast() }
+pub unsafe fn reload_bootstrap() {
+    bootstrap(unsafe { &mut *BOOT.0.get().cast::<BootstrapConfig>() });
 }
 // Startup populates the NUL-terminated SHM name before main.
 pub fn with_shm_name<T>(read: impl FnOnce(&[u8]) -> T) -> T {
@@ -180,7 +181,7 @@ pub fn with_shm_name<T>(read: impl FnOnce(&[u8]) -> T) -> T {
     read(bytes.split(|&byte| byte == 0).next().unwrap_or_default())
 }
 pub fn config_ptr() -> *mut RuntimeConfig {
-    segment::mapped().map_or(LOCAL.0.get().cast(), |hdr| hdr.config.get())
+    segment::mapped().map_or(LOCAL.0.get().cast(), |hdr| hdr.config.get().cast())
 }
 #[allow(unsafe_code)]
 pub(crate) fn runtime_config() -> &'static RuntimeConfig {
@@ -191,11 +192,28 @@ pub fn with_config<R>(read: impl FnOnce(&RuntimeConfig) -> R) -> R {
 }
 #[allow(unsafe_code)]
 pub(crate) unsafe fn defaults(external_btf: bool) {
-    bootstrap(unsafe { &mut *BOOT.0.get().cast::<BootstrapConfig>() });
+    unsafe { reload_bootstrap() };
     let mut cfg = crate::config::defaults(b"ubpf", b"");
     apply_config(&mut cfg);
     cfg.external_btf = external_btf;
     unsafe { LOCAL.0.get().cast::<RuntimeConfig>().write(cfg) };
+}
+#[allow(unsafe_code)]
+#[cfg(not(test))]
+#[used]
+#[cfg_attr(target_os = "linux", link_section = ".init_array.00101")]
+#[cfg_attr(target_os = "macos", link_section = "__DATA,__mod_init_func")]
+static START: extern "C" fn() = startup;
+#[allow(unsafe_code)]
+pub(crate) extern "C" fn startup() {
+    #[cfg(target_os = "linux")]
+    for (slot, addr) in crate::sys::os::VDSO.iter().zip(crate::elf::vdso()) {
+        slot.store(addr, Release);
+    }
+    unsafe { defaults(false) };
+    let rc =
+        crate::sys::os::pthread_atfork(crate::before_fork, crate::parent_fork, crate::after_fork);
+    crate::PROCESS.fork_ready.store(rc == 0, Release);
 }
 #[allow(unsafe_code)]
 pub unsafe fn initialize_global_shm(mode: i32, external_btf: bool) -> Result<(), i32> {
@@ -221,7 +239,7 @@ pub fn bpftime_epoch(advance: bool) -> u64 {
     let epoch = segment::mapped().map(|seg| (seg, seg.epoch.fetch_add(1, AcqRel).wrapping_add(1)));
     GENERATION.fetch_add(1, AcqRel);
     let (view, next) = some_or_return!(epoch, 0);
-    for (idx, slot) in view.table.iter().enumerate() {
+    for (idx, slot) in view.table().iter().enumerate() {
         if hm::claim_reset(slot) {
             view.clear(idx as i32, false);
             hm::clear(slot);
@@ -243,23 +261,17 @@ pub fn with_pid_slots<T>(server: bool, read: impl FnOnce(&[AtomicI32]) -> T) -> 
 #[allow(unsafe_code)]
 pub unsafe fn open_server_shm(pid: i32, external_btf: bool) -> Result<bool, i32> {
     unsafe { initialize_global_shm(3, external_btf)? }; // SHM_CREATE_OR_OPEN
-    let mut hdr = segment::mapped().ok_or(INVALID)?;
+    let mut hdr = segment::mapped().ok_or(crate::INVALID)?;
     let reset = hdr.created || hdr.idle();
-    if reset && !hdr.created && hdr.managed.load(Acquire) {
+    if reset && !hdr.created && hdr.managed.load(Acquire) != 0 {
         let ok = with_shm_name(|nm| path(&mut [0; 265], nm).is_ok_and(|pt| hdr.unlink_if_same(pt)));
         return_if!(!ok, Err(-EBUSY as i32));
         unsafe { initialize_global_shm(4, external_btf)? }; // SHM_CREATE_ONLY
-        hdr = segment::mapped().ok_or(INVALID)?;
+        hdr = segment::mapped().ok_or(crate::INVALID)?;
     }
     return_if!(!add_pid(&hdr.servers, pid), Err(-ENOSPC as i32));
-    hdr.created.then(|| hdr.managed.store(true, Release));
+    hdr.created.then(|| hdr.managed.store(1, Release));
     Ok(reset)
-}
-#[allow(unsafe_code)]
-pub unsafe fn open_shm() -> Result<Name, i32> {
-    unsafe { initialize_global_shm(1, false)? };
-    let hdr = segment::mapped().ok_or(INVALID)?;
-    Ok(hdr.config().logger_output_path.as_ptr())
 }
 #[allow(unsafe_code)]
 pub unsafe fn detach_global_shm() -> bool {
@@ -302,8 +314,6 @@ pub fn current_task() -> u64 {
     task.signal = usize::from(threads != 0) * (from_ref(signal) as usize);
     let mut name = [0 as c_char; 16];
     crate::comm_slice(&mut name);
-    for (dst, src) in task.comm.iter_mut().zip(name) {
-        *dst = src as u8;
-    }
+    task.comm = name.map(|ch| ch as u8);
     task.group_leader as u64
 }

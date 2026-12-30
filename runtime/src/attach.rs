@@ -485,7 +485,8 @@ pub(crate) extern "C" fn parent_fork() {
 pub(crate) extern "C" fn after_fork() {
     let (locked, single) = thread().map(|loc| loc.fork.get()).unwrap_or_default();
     parent_fork();
-    unsafe { sys::task::reset_identity() };
+    sys::task::reset_process();
+    unsafe { sys::task::reset_fork_slots() };
     let raw = RESET_STACKS.load(Acquire);
     // SAFETY: `RESET_STACKS` stores only 0 or a valid `fn()` registered by `signal_fork_reset`.
     let _ = unsafe { core::mem::transmute::<usize, Option<fn()>>(raw) }.map(|reset| reset());
@@ -506,7 +507,8 @@ pub(crate) extern "C" fn after_fork() {
     }
     // Re-pin each surviving frame, including nested leases on the same count.
     let mut cur = thread().map_or(Ptr::default(), |loc| loc.leases.load(Acquire));
-    while let Some(LeaseFrame(cnt, prev, _)) = unsafe { cur.cast::<LeaseFrame>().as_ref() } {
+    while !cur.is_null() {
+        let LeaseFrame(cnt, prev, _) = unsafe { &*cur.cast::<LeaseFrame>() };
         cnt.pin();
         cur = *prev;
     }

@@ -242,7 +242,7 @@ fn recycle_and_destroy_cannot_close_an_in_flight_fd() {
 #[test]
 fn warm_hit_skips_info_and_recycling_closes_the_old_fd() {
     // BPF_MAP_CREATE: one array element, four-byte key and eight-byte value.
-    let map = match unsafe { bpf_fd(0, &mut [pack(2, 4), pack(8, 1), 0, 0, 0, 0]) } {
+    let map = match bpf_fd(bpf_scalar(0, [pack(2, 4), pack(8, 1), 0, 0, 0, 0], 48)) {
         Ok(fd) => fd,
         Err(-1 | -13 | -38) => open(42).unwrap(), // EPERM, EACCES, ENOSYS
         Err(err) => panic!("map creation failed: {err}"),

@@ -8,7 +8,7 @@
 //! over caller-owned preallocated shared memory. Callers publish only after writing.
 use super::handler_manager::{get, Handler};
 use super::{lock::ShmLock, perf::PerfData};
-use crate::sys::{align_up, atom64, Input, ShmSlice, View, E2BIG, EBUSY, EINVAL, ENOENT, ENOSPC};
+use crate::sys::{align_up, Input, ShmSlice, View, E2BIG, EBUSY, EINVAL, ENOENT, ENOSPC};
 use crate::{logger::MAX, map::Data, ring_view, LogRecord, Ptr, INVALID};
 use crate::{AsyncFrame, AsyncRing, AsyncSlot};
 use core::ops::Range;
@@ -26,13 +26,12 @@ pub(crate) fn scan(start: usize, cap: usize) -> impl Iterator<Item = (usize, boo
     (0..2 * cap).map(move |i| ((start + i) & (cap - 1), i >= cap))
 }
 #[allow(unsafe_code)]
-impl View<'_, AsyncRing> {
-    pub(crate) fn slot(&self, idx: u32) -> Option<&UnsafeCell<AsyncSlot>> {
+impl<'a> View<'a, AsyncRing> {
+    pub(crate) fn slot(&self, idx: u32) -> Option<&'a UnsafeCell<AsyncSlot>> {
         let cap = self.capacity as usize;
-        let slots = unsafe { self.slice::<UnsafeCell<AsyncSlot>>(size_of::<AsyncRing>(), cap) }?;
-        slots.get(idx as usize)
+        unsafe { self.raw_slice(size_of::<AsyncRing>(), cap) }?.get(idx as usize)
     }
-    pub(crate) fn flags(&self, idx: u32) -> Option<(&ShmLock, &AtomicU8, &AtomicU8)> {
+    pub(crate) fn flags(&self, idx: u32) -> Option<(&'a ShmLock, &'a AtomicU8, &'a AtomicU8)> {
         let ptr = self.slot(idx)?.get();
         // Never form a shared reference over a producer's mutable payload.
         unsafe { Some((&(*ptr).lock, &(*ptr).frame.ready, &(*ptr).frame.executing)) }
@@ -152,7 +151,7 @@ impl Claims {
     }
 }
 pub(crate) type RingbufFetchCb = extern "C" fn(Ptr, Ptr, usize) -> i32;
-record! { RingView { data: Data, tail: *mut u64, head: *mut u64, cap: u32 }, Default }
+record! { RingView { data: Data, tail: *mut AtomicU64, head: *mut AtomicU64, cap: u32 }, Default }
 type Parts<'a> = (Ring, &'a AtomicU64, &'a AtomicU64, &'a Claims);
 #[allow(unsafe_code)]
 impl RingView {
@@ -161,8 +160,7 @@ impl RingView {
     fn parts(&self) -> Option<Parts<'_>> {
         let ok = self.cap >= HEADER as u32 && !self.tail.is_null() && !self.head.is_null();
         let ring = ok.then(|| Ring::new(self.cap as usize)).flatten()?;
-        let (tail, head) = unsafe { (atom64(self.tail), atom64(self.head)) };
-        Some((ring, tail, head, unsafe { &*self.head.add(1).cast() }))
+        unsafe { Some((ring, &*self.tail, &*self.head, &*self.head.add(1).cast())) }
     }
     pub(crate) fn query(&self, flags: u64) -> u64 {
         let (_, tail, head, _) = some_or_return!(self.parts(), 0);
@@ -339,14 +337,13 @@ impl RingView {
         hdr.store(bits, Release);
     }
 }
-#[allow(unsafe_code)]
-pub unsafe fn bpftime_ringbuf_submit(fd: i32, sample: Data, discard: i32) {
+#[cfg(test)]
+pub fn bpftime_ringbuf_submit(fd: i32, sample: Data, discard: i32) {
     ring_view(fd).submit(sample.addr(), discard);
 }
 /// Drain committed records, invoking `cb` per payload. Stop at a BUSY header
 /// or negative callback and return the count or that negative error.
-#[allow(unsafe_code)]
-pub(crate) unsafe fn poll_ringbuf(fd: i32, ctx: Ptr, cb: Option<RingbufFetchCb>) -> i32 {
+pub(crate) fn poll_ringbuf(fd: i32, ctx: Ptr, cb: Option<RingbufFetchCb>) -> i32 {
     cb.map_or(INVALID, |func| ring_view(fd).consume(ctx, Some(func)))
 }
 pub fn bpftime_ready(fd: i32) -> bool {

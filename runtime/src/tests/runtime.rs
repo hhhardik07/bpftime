@@ -61,7 +61,9 @@ pub(crate) fn with_segment(unlink: bool, run: impl FnOnce()) {
 
 extern "C" {
     pub(crate) fn fork() -> i32;
+    #[cfg(target_os = "linux")]
     pub(crate) fn kill(pid: i32, sig: i32) -> i32;
+    #[cfg(target_os = "linux")]
     pub(crate) fn prctl(op: i32, ...) -> i32;
     pub(crate) fn signal(sig: i32, handler: usize) -> usize;
     pub(crate) fn raise(sig: i32) -> i32;
@@ -441,6 +443,7 @@ fn array_key_and_cpu_bounds_preserve_errno() {
     assert_eq!(host_errno(), before);
 }
 
+#[cfg(target_os = "linux")]
 pub(crate) fn parallel_rounds(n: u32, rounds: u32, work: impl Fn(u32, u32) + Sync) {
     parallel(n, |worker| {
         for i in 0..rounds {

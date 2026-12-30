@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: MIT
 #![allow(unsafe_code)]
 
+extern "C" {
+    pub fn dlsym(handle: crate::Addr, name: crate::Str) -> crate::Addr;
+}
+
 #[cfg(target_os = "linux")]
 mod linux_raw {
     use crate::{elf, Addr, Str};
@@ -93,7 +97,6 @@ mod linux_raw {
     extern "C" {
         pub fn dlopen(path: Str, flags: i32) -> Addr;
         pub fn dlmopen(ns: isize, path: Str, flags: i32) -> Addr;
-        pub fn dlsym(handle: Addr, name: Str) -> Addr;
         fn dlclose(handle: Addr) -> i32;
         pub fn dladdr(addr: Addr, info: &mut elf::DlInfo) -> i32;
         pub fn dl_iterate_phdr(visit: PhdrCb, data: Addr) -> i32;

@@ -424,8 +424,8 @@ def LeaseOrder : Prop :=
   ops attach_owner_run_link_call_once 72 = some "residual_14 = copy (_4 as variant ControlFlow::Break)._0; _15 = copy residual_14; _0 = impl_FromResidual_Result_for_Result::from_residual<u64, i32, i32>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _15) -> bb73 (unwind: bb77);" ∧
   Excludes attach_owner_run_link_call_once 70 12 "attach::owner::backend_by" ∧
   ops attach_owner_run_link_call_once 5 = some "val_16 = copy (_4 as variant ControlFlow::Continue)._0; slot = copy val_16; _19 = const 4usize; _20 = copy _19 < const 5usize; assert assert(move _20 == true) (bounds_check) -> bb6 (unwind: bb77);" ∧
-  ops attach_owner_run_link_call_once 6 = some "_18 = &(*slot).link[copy _19]; _21 = core::sync::atomic::Ordering::Acquire {  }; meta = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'336>(move _18, move _21) -> bb7 (unwind: bb77);" ∧
-  ops attach_owner_run_link_call_once 7 = some "_25 = &(*slot).ticket; _26 = core::sync::atomic::Ordering::Acquire {  }; _24 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'343>(move _25, move _26) -> bb8 (unwind: bb77);" ∧
+  ops attach_owner_run_link_call_once 6 = some "_18 = &(*slot).link[copy _19]; _21 = core::sync::atomic::Ordering::Acquire {  }; meta = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'334>(move _18, move _21) -> bb7 (unwind: bb77);" ∧
+  ops attach_owner_run_link_call_once 7 = some "_25 = &(*slot).ticket; _26 = core::sync::atomic::Ordering::Acquire {  }; _24 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::load<'341>(move _25, move _26) -> bb8 (unwind: bb77);" ∧
   ops attach_owner_run_link_call_once 8 = some "_27 = copy (*_1._1); _23 = move _24 == move _27; if move _23 -> bb9 else -> bb10;" ∧
   ops attach_owner_run_link_call_once 9 = some "_29 = copy meta; _28 = move _29 & const 256u64; ready = move _28 != const 0u64; goto bb11;" ∧
   ops attach_owner_run_link_call_once 10 = some "ready = const false; goto bb11;" ∧
@@ -438,13 +438,13 @@ def LeaseOrder : Prop :=
   Excludes attach_owner_run_link_call_once 60 51 "sys::task::with_window" ∧
   Excludes attach_owner_run_link_call_once 37 51 "sys::task::with_window" ∧
   Excludes attach_owner_run_link_call_once 57 51 "sys::task::with_window" ∧
-  ops attach_owner_run_link_call_once 35 = some "_85 = @discriminant(_79); switch move _85 -> 0isize: bb36, 1isize: bb60, otherwise: bb63;" ∧
-  ops attach_owner_run_link_call_once 60 = some "residual_86 = copy (_79 as variant ControlFlow::Break)._0; _87 = copy residual_86; _0 = impl_FromResidual_Result_for_Result::from_residual<u64, i32, i32>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _87) -> bb61 (unwind: bb77);" ∧
-  ops attach_owner_run_link_call_once 36 = some "val_88 = copy (_79 as variant ControlFlow::Continue)._0; _78 = copy val_88; prog = &(*_78)._0; _90 = copy (*prog).ticket; _91 = copy prog_tk; _89 = move _90 != move _91; if move _89 -> bb37 else -> bb38;" ∧
+  ops attach_owner_run_link_call_once 35 = some "_84 = @discriminant(_78); switch move _84 -> 0isize: bb36, 1isize: bb60, otherwise: bb63;" ∧
+  ops attach_owner_run_link_call_once 60 = some "residual_85 = copy (_78 as variant ControlFlow::Break)._0; _86 = copy residual_85; _0 = impl_FromResidual_Result_for_Result::from_residual<u64, i32, i32>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _86) -> bb61 (unwind: bb77);" ∧
+  ops attach_owner_run_link_call_once 36 = some "val_87 = copy (_78 as variant ControlFlow::Continue)._0; prog = copy val_87; _89 = copy (*prog).ticket; _90 = copy prog_tk; _88 = move _89 != move _90; if move _88 -> bb37 else -> bb38;" ∧
   ops attach_owner_run_link_call_once 37 = some "_0 = Result::Err { _0: read MISSING }; goto bb62;" ∧
-  ops attach_owner_run_link_call_once 43 = some "_106 = @discriminant(_100); switch move _106 -> 0isize: bb44, 1isize: bb57, otherwise: bb59;" ∧
-  ops attach_owner_run_link_call_once 57 = some "residual_107 = copy (_100 as variant ControlFlow::Break)._0; _108 = copy residual_107; _0 = impl_FromResidual_Result_for_Result::from_residual<u64, i32, i32>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _108) -> bb58 (unwind: bb77);" ∧
-  ops attach_owner_run_link_call_once 16 = some "val_39 = copy (_32 as variant ControlFlow::Continue)._0; imp = copy val_39; _44 = [const 0usize, const 1usize, const 2usize]; _46 = &(*slot); _45 = bpftime_runtime::attach::owner::run_link::{closure}::{closure} { _0: move _46 }; _43 = core::array::{[T; N]}::map<usize, bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'536, '537, '538, '539, '540>, u64, 3usize>[{built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'536, '537, '538, '539, '540>}, {built_in impl Sized for u64}, {impl FnMut<(usize,)> for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4>}<'536, '537, '538, '539, '540>, {built_in impl Destruct for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'536, '537, '538, '539, '540>}, {built_in impl Destruct for u64}, {built_in impl Destruct for usize}](move _44, move _45) -> bb17 (unwind: bb77);" ∧
+  ops attach_owner_run_link_call_once 43 = some "_105 = @discriminant(_99); switch move _105 -> 0isize: bb44, 1isize: bb57, otherwise: bb59;" ∧
+  ops attach_owner_run_link_call_once 57 = some "residual_106 = copy (_99 as variant ControlFlow::Break)._0; _107 = copy residual_106; _0 = impl_FromResidual_Result_for_Result::from_residual<u64, i32, i32>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _107) -> bb58 (unwind: bb77);" ∧
+  ops attach_owner_run_link_call_once 16 = some "val_39 = copy (_32 as variant ControlFlow::Continue)._0; imp = copy val_39; _44 = [const 0usize, const 1usize, const 2usize]; _46 = &(*slot); _45 = bpftime_runtime::attach::owner::run_link::{closure}::{closure} { _0: move _46 }; _43 = core::array::{[T; N]}::map<usize, bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'534, '535, '536, '537, '538>, u64, 3usize>[{built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'534, '535, '536, '537, '538>}, {built_in impl Sized for u64}, {impl FnMut<(usize,)> for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'_0, '_1, '_2, '_3, '_4>}<'534, '535, '536, '537, '538>, {built_in impl Destruct for bpftime_runtime::attach::owner::run_link::{closure}::{closure}<'534, '535, '536, '537, '538>}, {built_in impl Destruct for u64}, {built_in impl Destruct for usize}](move _44, move _45) -> bb17 (unwind: bb77);" ∧
   ops attach_owner_run_link_call_once 17 = some "fds = copy _43[const 0usize]; prog_tk = copy _43[const 1usize]; ev_tk = copy _43[const 2usize]; _51 = copy fds; _50 = cast<i32>(move _51); _54 = copy fds; _55 = cast<u32>(const 32i32); _56 = move _55 < const 64u32; assert assert(move _56 == true) (overflow) -> bb18 (unwind: bb77);" ∧
   ops attach_owner_run_link_call_once 18 = some "_53 = move _54 wrap.>> const 32i32; _52 = cast<i32>(move _53); _49 = (move _50, move _52); prog_fd = copy _49._0; ev_fd = copy _49._1; _61 = copy meta; _62 = cast<u32>(const 32i32); _63 = move _62 < const 64u32; assert assert(move _63 == true) (overflow) -> bb19 (unwind: bb77);" ∧
   ops attach_owner_run_link_call_once 19 = some "_60 = move _61 wrap.>> const 32i32; _59 = cast<i32>(move _60); _58 = wrong_pid(move _59) -> bb20 (unwind: bb77);" ∧
@@ -469,8 +469,8 @@ def LeaseOrder : Prop :=
   ops attach_owner_wrong_pid 4 = some "_0 = const false; goto bb5;" ∧
   Requires attach_owner_program 0 4 "core::sync::atomic::load" 1 "core::slice::get" ∧
   Requires attach_owner_program 0 5 "core::ptr::mut_ptr::as_ref" 4 "core::sync::atomic::load" ∧
-  ops attach_owner_program 4 = some "val = copy (_6 as variant ControlFlow::Continue)._0; _5 = copy val; _4 = &(*_5).published; _17 = core::sync::atomic::Ordering::SeqCst {  }; ptr = core::sync::atomic::{Atomic<*mut T>[{built_in impl Sized for *mut T}, {impl AtomicPrimitive for *mut T}<T>[TraitClause0]]}::load<'87, ProgAlloc>[{built_in impl Sized for ProgAlloc}](move _4, move _17) -> bb5 (unwind: bb11);" ∧
-  ops attach_owner_program 5 = some "_18 = copy ptr; _0 = core::ptr::mut_ptr::{*mut T}::as_ref<'89, ProgAlloc>(move _18) -> bb6 (unwind: bb11);" ∧
+  ops attach_owner_program 4 = some "val = copy (_6 as variant ControlFlow::Continue)._0; _5 = copy val; _4 = &(*_5).published; _17 = core::sync::atomic::Ordering::SeqCst {  }; ptr = core::sync::atomic::{Atomic<*mut T>[{built_in impl Sized for *mut T}, {impl AtomicPrimitive for *mut T}<T>[TraitClause0]]}::load<'87, ProgState>[{built_in impl Sized for ProgState}](move _4, move _17) -> bb5 (unwind: bb11);" ∧
+  ops attach_owner_program 5 = some "_18 = copy ptr; _0 = core::ptr::mut_ptr::{*mut T}::as_ref<'89, ProgState>(move _18) -> bb6 (unwind: bb11);" ∧
   Requires attach_owner_run_link_Closure_call_once_2 0 1 "Return" 0 "prog::vm::rs_exec"
 
 theorem leaseOrder : LeaseOrder :=
@@ -576,43 +576,43 @@ def TeardownOrder : Prop :=
   ops attach_busy 5 = some "_0 = const false; goto bb6;" ∧
   Requires attach_owner_bind_link 0 10 "attach::owner::prepare" 6 "attach::owner::uprobe_pid" ∧
   Requires attach_owner_bind_link 0 10 "attach::owner::prepare" 7 "attach::owner::wrong_pid" ∧
-  Requires attach_owner_bind_link 0 72 "core::sync::atomic::store" 36 "core::slice::get" ∧
-  Requires attach_owner_bind_link 0 72 "core::sync::atomic::store" 48 "core::iter::traits::iterator::Iterator::zip" ∧
-  Requires attach_owner_bind_link 0 70 "core::sync::atomic::store" 67 "Switch" ∧
-  Requires attach_owner_bind_link 69 109 "Return" 70 "core::sync::atomic::store" ∧
-  Excludes attach_owner_bind_link 9 72 "core::sync::atomic::store" ∧
+  Requires attach_owner_bind_link 0 73 "core::sync::atomic::store" 36 "core::slice::get" ∧
+  Requires attach_owner_bind_link 0 73 "core::sync::atomic::store" 48 "core::iter::traits::iterator::Iterator::zip" ∧
+  Requires attach_owner_bind_link 0 71 "core::sync::atomic::store" 68 "Switch" ∧
+  Requires attach_owner_bind_link 70 110 "Return" 71 "core::sync::atomic::store" ∧
+  Excludes attach_owner_bind_link 9 73 "core::sync::atomic::store" ∧
   ops attach_owner_bind_link 8 = some "if move _29 -> bb9 else -> bb10;" ∧
-  ops attach_owner_bind_link 9 = some "_31 = Owner::Empty { _0: const 0i32 }; _0 = Result::Ok { _0: move _31 }; goto bb100;" ∧
-  Excludes attach_owner_bind_link 82 72 "core::sync::atomic::store" ∧
-  ops attach_owner_bind_link 39 = some "_113 = @discriminant(_104); switch move _113 -> 0isize: bb40, 1isize: bb82, otherwise: bb86;" ∧
-  ops attach_owner_bind_link 82 = some "residual_114 = copy (_104 as variant ControlFlow::Break)._0; _115 = copy residual_114; _0 = impl_FromResidual_Result_for_Result::from_residual<Owner, i32, i32>[{built_in impl Sized for Owner}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _115) -> bb83 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 40 = some "val_116 = copy (_104 as variant ControlFlow::Continue)._0; slot = copy val_116; _120 = copy (*info).ty; _119 = cast<u32>(move _120); _118 = cast<u64>(move _119); _124 = copy (*info).id; _123 = cast<u32>(move _124); _122 = cast<u64>(move _123); _125 = cast<u32>(const 32i32); _126 = move _125 < const 64u32; assert assert(move _126 == true) (overflow) -> bb41 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 41 = some "_121 = move _122 wrap.<< const 32i32; fds = move _118 | move _121; _131 = copy backend_idx; _130 = impl_From_u8_for_u64::from(move _131) -> bb42 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 46 = some "_133 = move _134 wrap.<< const 7i32; _128 = move _129 | move _133; tag = move _128 | const 256u64; _142 = copy target_pid; _141 = cast<u32>(move _142); _140 = cast<u64>(move _141); _143 = cast<u32>(const 32i32); _144 = move _143 < const 64u32; assert assert(move _144 == true) (overflow) -> bb47 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 47 = some "_139 = move _140 wrap.<< const 32i32; _145 = copy tag; meta = move _139 | move _145; // Store fields before publishing `meta` with Release so readers acquire consistent metadata. _150 = &(*slot).link; _149 = unsize_cast<&'487 [Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]], 5usize>(move _150); _148 = iter<'491, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}](move _149) -> bb48 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 48 = some "_152 = copy fds; _153 = copy prog._0; _154 = copy ev._0; _155 = copy (*info).value; _156 = copy meta; _151 = [move _152, move _153, move _154, move _155, move _156]; _147 = core::iter::traits::iterator::Iterator::zip<Iter<'503, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}], [u64; 5usize]>[impl_Iterator_for_Iter<'503, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}], {built_in impl Sized for [u64; 5usize]}, {built_in impl Sized for Iter<'503, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}]}, impl_IntoIterator_for_array<u64, 5usize>[{built_in impl Sized for u64}]](move _148, move _151) -> bb49 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 52 = some "_161 = @discriminant(_158); switch move _161 -> 0isize: bb53, 1isize: bb72, otherwise: bb74;" ∧
-  ops attach_owner_bind_link 72 = some "dst = copy (_158 as variant Option::Some)._0._0; val_163 = copy (_158 as variant Option::Some)._0._1; _165 = &(*dst); _166 = copy val_163; _167 = core::sync::atomic::Ordering::Release {  }; _164 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'829>(move _165, move _166, move _167) -> bb73 (unwind: bb75);" ∧
-  ops attach_owner_bind_link 73 = some "goto bb51;" ∧
-  Requires attach_owner_bind_link 55 61 "core::slice::raw::from_raw_parts" 58 "core::ptr::dangling" ∧
-  Requires attach_owner_bind_link 55 61 "core::slice::raw::from_raw_parts" 59 "core::option::map_or" ∧
-  Requires attach_owner_bind_link 55 62 "Indirect" 61 "core::slice::raw::from_raw_parts" ∧
-  Excludes attach_owner_bind_link 64 61 "core::slice::raw::from_raw_parts" ∧
-  ops attach_owner_bind_link 55 = some "// Failed attach retains no callback. Success transfers ownership to the slot. _170 = copy is_dev; if move _170 -> bb56 else -> bb64;" ∧
-  ops attach_owner_bind_link 58 = some "_181 = copy (*prog_ref).data; _183 = dangling<u8>[{built_in impl Sized for u8}]() -> bb59 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 59 = some "_182 = (move _183, const 0usize); _185 = &(*prog_ref); _184 = bpftime_runtime::attach::owner::bind_link::{closure} { _0: move _185 }; _180 = map_or<NonNull<u8>, (*const u8, usize), bpftime_runtime::attach::owner::bind_link::{closure}<'1021, '1022, '1023>>[{built_in impl Sized for NonNull<u8>}, {built_in impl Sized for (*const u8, usize)}, {built_in impl Sized for bpftime_runtime::attach::owner::bind_link::{closure}<'1021, '1022, '1023>}, {impl FnOnce<(NonNull<u8>,)> for bpftime_runtime::attach::owner::bind_link::{closure}<'_0, '_1, '_2>}<'1021, '1022, '1023>, {built_in impl Destruct for bpftime_runtime::attach::owner::bind_link::{closure}<'1021, '1022, '1023>}, {built_in impl Destruct for (*const u8, usize)}](move _181, move _182, move _184) -> bb60 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 60 = some "data_raw = copy _180._0; count = copy _180._1; _188 = copy data_raw; _187 = core::ptr::const_ptr::{*const T}::cast<u8, [u8; 8usize]>[{built_in impl Sized for [u8; 8usize]}](move _188) -> bb61 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 61 = some "_189 = copy count; code = from_raw_parts<'1085, [u8; 8usize]>[{built_in impl Sized for [u8; 8usize]}](move _187, move _189) -> bb62 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 62 = some "_190 = &(*imp) with_metadata(read imp.metadata); _191 = &two-phase-mut (*guard); _192 = copy data; _193 = &(*name) with_metadata(read name.metadata); _194 = &(*code) with_metadata(read code.metadata); _195 = copy ty; _218 = vtable_lookup<method_attach_device>(read _190.metadata); _169 = (read _218)<'1100, '1101, '1102, '1103>(move _190, move _191, move _192, move _193, move _194, move _195) -> bb63 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 64 = some "_196 = &(*imp) with_metadata(read imp.metadata); _197 = &two-phase-mut (*guard); _199 = copy fd; _200 = copy (*ticket); _198 = Callback::Link { _0: move _199, _1: move _200 }; _201 = copy data; _202 = copy ty; _217 = vtable_lookup<method_attach>(read _196.metadata); _169 = (read _217)<'883, '884>(move _196, move _197, move _198, move _201, move _202) -> bb65 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 66 = some "_203 = bpftime_runtime::attach::owner::bind_link::{closure#1} {  }; rc_168 = core::result::{Result<T, E>[TraitClause0, TraitClause1]}::unwrap_or_else<i32, i32, bpftime_runtime::attach::owner::bind_link::{closure#1}<'939, '940>>[{built_in impl Sized for i32}, {built_in impl Sized for i32}, {built_in impl Sized for bpftime_runtime::attach::owner::bind_link::{closure#1}<'939, '940>}, {impl FnOnce<(i32,)> for bpftime_runtime::attach::owner::bind_link::{closure#1}<'_0, '_1>}<'939, '940>, {built_in impl Destruct for bpftime_runtime::attach::owner::bind_link::{closure#1}<'939, '940>}](move _169, move _203) -> bb67 (unwind: bb111);" ∧
-  Excludes attach_owner_bind_link 68 70 "core::sync::atomic::store" ∧
-  ops attach_owner_bind_link 67 = some "_205 = copy rc_168; _204 = move _205 >= const 0i32; if move _204 -> bb68 else -> bb69;" ∧
-  ops attach_owner_bind_link 68 = some "_208 = &(*imp) with_metadata(read imp.metadata); _207 = unsize_cast<&'1082 (dyn Attach + '1083),  at []>(move _208); _209 = copy rc_168; _206 = Owner::Link { _0: move _207, _1: move _209 }; _0 = Result::Ok { _0: move _206 }; goto bb84;" ∧
-  ops attach_owner_bind_link 69 = some "_212 = const 4usize; _213 = copy _212 < const 5usize; assert assert(move _213 == true) (bounds_check) -> bb70 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 70 = some "_211 = &(*slot).link[copy _212]; _214 = core::sync::atomic::Ordering::SeqCst {  }; _210 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'1089>(move _211, const 0u64, move _214) -> bb71 (unwind: bb111);" ∧
-  ops attach_owner_bind_link 71 = some "_215 = copy rc_168; _0 = Result::Err { _0: move _215 }; goto bb109;" ∧
-  ops attach_owner_bind_link 109 = some "return;" ∧
+  ops attach_owner_bind_link 9 = some "_31 = Owner::Empty { _0: const 0i32 }; _0 = Result::Ok { _0: move _31 }; goto bb101;" ∧
+  Excludes attach_owner_bind_link 83 73 "core::sync::atomic::store" ∧
+  ops attach_owner_bind_link 39 = some "_111 = @discriminant(_102); switch move _111 -> 0isize: bb40, 1isize: bb83, otherwise: bb87;" ∧
+  ops attach_owner_bind_link 83 = some "residual_112 = copy (_102 as variant ControlFlow::Break)._0; _113 = copy residual_112; _0 = impl_FromResidual_Result_for_Result::from_residual<Owner, i32, i32>[{built_in impl Sized for Owner}, {built_in impl Sized for i32}, {built_in impl Sized for i32}, impl_From_for_T<i32>[{built_in impl Sized for i32}]](move _113) -> bb84 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 40 = some "val_114 = copy (_102 as variant ControlFlow::Continue)._0; slot = copy val_114; _118 = copy (*info).ty; _117 = cast<u32>(move _118); _116 = cast<u64>(move _117); _122 = copy (*info).id; _121 = cast<u32>(move _122); _120 = cast<u64>(move _121); _123 = cast<u32>(const 32i32); _124 = move _123 < const 64u32; assert assert(move _124 == true) (overflow) -> bb41 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 41 = some "_119 = move _120 wrap.<< const 32i32; fds = move _116 | move _119; _129 = copy backend_idx; _128 = impl_From_u8_for_u64::from(move _129) -> bb42 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 46 = some "_131 = move _132 wrap.<< const 7i32; _126 = move _127 | move _131; tag = move _126 | const 256u64; _140 = copy target_pid; _139 = cast<u32>(move _140); _138 = cast<u64>(move _139); _141 = cast<u32>(const 32i32); _142 = move _141 < const 64u32; assert assert(move _142 == true) (overflow) -> bb47 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 47 = some "_137 = move _138 wrap.<< const 32i32; _143 = copy tag; meta = move _137 | move _143; // Store fields before publishing `meta` with Release so readers acquire consistent metadata. _148 = &(*slot).link; _147 = unsize_cast<&'466 [Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]], 5usize>(move _148); _146 = iter<'470, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}](move _147) -> bb48 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 48 = some "_150 = copy fds; _151 = copy prog._0; _152 = copy ev._0; _153 = copy (*info).value; _154 = copy meta; _149 = [move _150, move _151, move _152, move _153, move _154]; _145 = core::iter::traits::iterator::Iterator::zip<Iter<'482, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}], [u64; 5usize]>[impl_Iterator_for_Iter<'482, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}], {built_in impl Sized for [u64; 5usize]}, {built_in impl Sized for Iter<'482, Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]>[{built_in impl Sized for Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}]}, impl_IntoIterator_for_array<u64, 5usize>[{built_in impl Sized for u64}]](move _146, move _149) -> bb49 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 52 = some "_159 = @discriminant(_156); switch move _159 -> 0isize: bb53, 1isize: bb73, otherwise: bb75;" ∧
+  ops attach_owner_bind_link 73 = some "dst = copy (_156 as variant Option::Some)._0._0; val_161 = copy (_156 as variant Option::Some)._0._1; _163 = &(*dst); _164 = copy val_161; _165 = core::sync::atomic::Ordering::Release {  }; _162 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'808>(move _163, move _164, move _165) -> bb74 (unwind: bb76);" ∧
+  ops attach_owner_bind_link 74 = some "goto bb51;" ∧
+  Requires attach_owner_bind_link 55 62 "core::slice::raw::from_raw_parts" 59 "core::ptr::dangling" ∧
+  Requires attach_owner_bind_link 55 62 "core::slice::raw::from_raw_parts" 60 "core::option::map_or" ∧
+  Requires attach_owner_bind_link 55 63 "Indirect" 62 "core::slice::raw::from_raw_parts" ∧
+  Excludes attach_owner_bind_link 65 62 "core::slice::raw::from_raw_parts" ∧
+  ops attach_owner_bind_link 55 = some "// Failed attach retains no callback. Success transfers ownership to the slot. _168 = copy is_dev; if move _168 -> bb56 else -> bb65;" ∧
+  ops attach_owner_bind_link 59 = some "_180 = copy (*prog_ref).data; _182 = dangling<u8>[{built_in impl Sized for u8}]() -> bb60 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 60 = some "_181 = (move _182, const 0usize); _184 = &(*prog_ref); _183 = bpftime_runtime::attach::owner::bind_link::{closure} { _0: move _184 }; _179 = core::option::{Option<T>[TraitClause0]}::map_or<NonNull<u8>, (*const u8, usize), bpftime_runtime::attach::owner::bind_link::{closure}<'1004, '1005, '1006>>[{built_in impl Sized for NonNull<u8>}, {built_in impl Sized for (*const u8, usize)}, {built_in impl Sized for bpftime_runtime::attach::owner::bind_link::{closure}<'1004, '1005, '1006>}, {impl FnOnce<(NonNull<u8>,)> for bpftime_runtime::attach::owner::bind_link::{closure}<'_0, '_1, '_2>}<'1004, '1005, '1006>, {built_in impl Destruct for bpftime_runtime::attach::owner::bind_link::{closure}<'1004, '1005, '1006>}, {built_in impl Destruct for (*const u8, usize)}](move _180, move _181, move _183) -> bb61 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 61 = some "data_raw = copy _179._0; count = copy _179._1; _187 = copy data_raw; _186 = core::ptr::const_ptr::{*const T}::cast<u8, [u8; 8usize]>[{built_in impl Sized for [u8; 8usize]}](move _187) -> bb62 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 62 = some "_188 = copy count; code = from_raw_parts<'1071, [u8; 8usize]>[{built_in impl Sized for [u8; 8usize]}](move _186, move _188) -> bb63 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 63 = some "_189 = &(*imp) with_metadata(read imp.metadata); _190 = &two-phase-mut (*guard); _191 = copy data; _192 = &(*name) with_metadata(read name.metadata); _193 = &(*code) with_metadata(read code.metadata); _194 = copy ty; _217 = vtable_lookup<method_attach_device>(read _189.metadata); _167 = (read _217)<'1083, '1084, '1085, '1086>(move _189, move _190, move _191, move _192, move _193, move _194) -> bb64 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 65 = some "_195 = &(*imp) with_metadata(read imp.metadata); _196 = &two-phase-mut (*guard); _198 = copy fd; _199 = copy (*ticket); _197 = Callback::Link { _0: move _198, _1: move _199 }; _200 = copy data; _201 = copy ty; _216 = vtable_lookup<method_attach>(read _195.metadata); _167 = (read _216)<'862, '863>(move _195, move _196, move _197, move _200, move _201) -> bb66 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 67 = some "_202 = bpftime_runtime::attach::owner::bind_link::{closure#1} {  }; rc_166 = core::result::{Result<T, E>[TraitClause0, TraitClause1]}::unwrap_or_else<i32, i32, bpftime_runtime::attach::owner::bind_link::{closure#1}<'922, '923>>[{built_in impl Sized for i32}, {built_in impl Sized for i32}, {built_in impl Sized for bpftime_runtime::attach::owner::bind_link::{closure#1}<'922, '923>}, {impl FnOnce<(i32,)> for bpftime_runtime::attach::owner::bind_link::{closure#1}<'_0, '_1>}<'922, '923>, {built_in impl Destruct for bpftime_runtime::attach::owner::bind_link::{closure#1}<'922, '923>}](move _167, move _202) -> bb68 (unwind: bb112);" ∧
+  Excludes attach_owner_bind_link 69 71 "core::sync::atomic::store" ∧
+  ops attach_owner_bind_link 68 = some "_204 = copy rc_166; _203 = move _204 >= const 0i32; if move _203 -> bb69 else -> bb70;" ∧
+  ops attach_owner_bind_link 69 = some "_207 = &(*imp) with_metadata(read imp.metadata); _206 = unsize_cast<&'1065 (dyn Attach + '1066),  at []>(move _207); _208 = copy rc_166; _205 = Owner::Link { _0: move _206, _1: move _208 }; _0 = Result::Ok { _0: move _205 }; goto bb85;" ∧
+  ops attach_owner_bind_link 70 = some "_211 = const 4usize; _212 = copy _211 < const 5usize; assert assert(move _212 == true) (bounds_check) -> bb71 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 71 = some "_210 = &(*slot).link[copy _211]; _213 = core::sync::atomic::Ordering::SeqCst {  }; _209 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'1069>(move _210, const 0u64, move _213) -> bb72 (unwind: bb112);" ∧
+  ops attach_owner_bind_link 72 = some "_214 = copy rc_166; _0 = Result::Err { _0: move _214 }; goto bb110;" ∧
+  ops attach_owner_bind_link 110 = some "return;" ∧
   Requires attach_owner_bind_link_call_once 0 1 "Return" 0 "core::ptr::non_null::as_ptr" ∧
   ops attach_owner_bind_link_call_once 0 = some "ptr = noretag move tupled_args._0; _6 = copy ptr; _5 = core::ptr::non_null::{NonNull<T>}::as_ptr<u8>(move _6) -> bb1 (unwind: bb2);" ∧
   ops attach_owner_bind_link_call_once 1 = some "_4 = cast<*const u8>(move _5); _7 = copy (*_1._0).count; _0 = (move _4, move _7); return;" ∧
@@ -712,22 +712,22 @@ theorem teardownOrder : TeardownOrder :=
    requires_of_cut [0] [] (by decide +kernel),
    requires_of_cut [0, 1, 3] [1] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl,
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] [1, 2, 3, 4, 5, 6, 7, 8] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] [1, 2, 3, 4, 5, 6, 7, 8] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 85, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 64, 65, 66, 67, 69] (by decide +kernel),
-   requires_of_cut [69, 70, 111] [70, 71] (by decide +kernel),
-   excludes_walk [9, 100, 108, 109] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112] [1, 2, 3, 4, 5, 6, 7, 8] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112] [1, 2, 3, 4, 5, 6, 7, 8] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 86, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112] [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 21, 22, 23, 24, 25, 26, 27, 29, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 65, 66, 67, 68, 70] (by decide +kernel),
+   requires_of_cut [70, 71, 112] [71, 72] (by decide +kernel),
+   excludes_walk [9, 101, 109, 110] (by decide +kernel),
    rfl, rfl,
-   excludes_walk [82, 83, 84, 85, 89, 90, 95, 99, 100, 108, 109, 111] (by decide +kernel),
+   excludes_walk [83, 84, 85, 86, 90, 91, 96, 100, 101, 109, 110, 112] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-   requires_of_cut [55, 56, 57, 58, 64, 65, 66, 67, 68, 69, 70, 71, 84, 85, 89, 90, 95, 99, 100, 108, 109, 111] [56, 57, 58, 59, 60] (by decide +kernel),
-   requires_of_cut [55, 56, 57, 58, 59, 64, 65, 66, 67, 68, 69, 70, 71, 84, 85, 89, 90, 95, 99, 100, 108, 109, 111] [56, 57, 58, 59, 60] (by decide +kernel),
-   requires_of_cut [55, 56, 57, 58, 59, 60, 61, 64, 65, 66, 67, 68, 69, 70, 71, 84, 85, 89, 90, 95, 99, 100, 108, 109, 111] [56, 57, 58, 59, 60, 61] (by decide +kernel),
-   excludes_walk [64, 65, 66, 67, 68, 69, 70, 71, 84, 85, 89, 90, 95, 99, 100, 108, 109, 111] (by decide +kernel),
+   requires_of_cut [55, 56, 57, 58, 59, 65, 66, 67, 68, 69, 70, 71, 72, 85, 86, 90, 91, 96, 100, 101, 109, 110, 112] [56, 57, 58, 59, 60, 61] (by decide +kernel),
+   requires_of_cut [55, 56, 57, 58, 59, 60, 65, 66, 67, 68, 69, 70, 71, 72, 85, 86, 90, 91, 96, 100, 101, 109, 110, 112] [56, 57, 58, 59, 60, 61] (by decide +kernel),
+   requires_of_cut [55, 56, 57, 58, 59, 60, 61, 62, 65, 66, 67, 68, 69, 70, 71, 72, 85, 86, 90, 91, 96, 100, 101, 109, 110, 112] [56, 57, 58, 59, 60, 61, 62] (by decide +kernel),
+   excludes_walk [65, 66, 67, 68, 69, 70, 71, 72, 85, 86, 90, 91, 96, 100, 101, 109, 110, 112] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
-   excludes_walk [68, 84, 85, 89, 90, 95, 99, 100, 108, 109] (by decide +kernel),
+   excludes_walk [69, 85, 86, 90, 91, 96, 100, 101, 109, 110] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0] [] (by decide +kernel),
    rfl, rfl,
@@ -822,28 +822,28 @@ def AllocationOrder : Prop :=
   ops shm_segment_allocate 21 = some "_46 = copy span; _48 = copy size; _49 = copy end; _50 = sub_with_overflow<usize>[{built_in impl Sized for usize}, impl_Copy_for_usize](copy _48, copy _49) -> bb22 (unwind: bb103);" ∧
   ops shm_segment_allocate 23 = some "_47 = move _50._0; _45 = move _46 > move _47; if move _45 -> bb24 else -> bb26;" ∧
   ops shm_segment_allocate 44 = some "_88 = copy tail; _89 = copy end; _87 = move _88 < move _89; if move _87 -> bb45 else -> bb56;" ∧
-  ops shm_segment_allocate 45 = some "_95 = &(*self); _96 = copy tail; _94 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::word<'327, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}](move _95, move _96) -> bb46 (unwind: bb106);" ∧
+  ops shm_segment_allocate 45 = some "_95 = &(*self); _96 = copy tail; _94 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::word<'327, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header](move _95, move _96) -> bb46 (unwind: bb106);" ∧
   ops shm_segment_allocate 50 = some "_102 = move _105._0; _101 = cast<u64>(move _102); _106 = core::sync::atomic::Ordering::Release {  }; _90 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'377>(move _91, move _101, move _106) -> bb51 (unwind: bb106);" ∧
-  ops shm_segment_allocate 57 = some "_112 = &(*self); _113 = copy start; _111 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::word<'350, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}](move _112, move _113) -> bb58 (unwind: bb106);" ∧
+  ops shm_segment_allocate 57 = some "_112 = &(*self); _113 = copy start; _111 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::word<'350, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header](move _112, move _113) -> bb58 (unwind: bb106);" ∧
   ops shm_segment_allocate 62 = some "_120 = move _123._0; _119 = move _120 | const 1usize; _118 = cast<u64>(move _119); _124 = core::sync::atomic::Ordering::Release {  }; _107 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'395>(move _108, move _118, move _124) -> bb63 (unwind: bb106);" ∧
   ops shm_segment_allocate 69 = some "_142 = move guard; _141 = core::mem::drop<ShmLockGuard<'440>>[{built_in impl Sized for ShmLockGuard<'440>}, impl_Destruct_for_ShmLockGuard<'440>](move _142) -> bb70 (unwind: bb78);" ∧
-  ops shm_segment_allocate 70 = some "_147 = &(*self); _148 = copy off; _149 = copy bytes; _146 = arena_slice<'468, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}](move _147, move _148, move _149) -> bb71 (unwind: bb106);" ∧
+  ops shm_segment_allocate 70 = some "_147 = &(*self); _148 = copy off; _149 = copy bytes; _146 = arena_slice<'468, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header](move _147, move _148, move _149) -> bb71 (unwind: bb106);" ∧
   ops shm_segment_allocate 71 = some "_145 = impl_Try_for_Option::branch<ShmSlice<'477>>[{built_in impl Sized for ShmSlice<'477>}](move _146) -> bb72 (unwind: bb106);" ∧
   ops shm_segment_allocate 72 = some "_150 = @discriminant(_145); switch move _150 -> 0isize: bb73, 1isize: bb75, otherwise: bb77;" ∧
   ops shm_segment_allocate 73 = some "val_153 = copy (_145 as variant ControlFlow::Continue)._0; _144 = copy val_153; _143 = bpftime_runtime::sys::atomic::{ShmSlice<'a>}::clear<'501>(move _144) -> bb74 (unwind: bb106);" ∧
   ops shm_segment_allocate 74 = some "_154 = copy off; _0 = Option::Some { _0: move _154 }; goto bb94;" ∧
   ops shm_segment_allocate 75 = some "residual_151 = copy (_145 as variant ControlFlow::Break)._0; _152 = copy residual_151; _0 = impl_FromResidual_Option_for_Option::from_residual<usize>[{built_in impl Sized for usize}](move _152) -> bb76 (unwind: bb106);" ∧
-  Requires sys_shm_arena_slice 0 2 "sys::shm::span" 0 "Switch" ∧
-  Requires sys_shm_arena_slice 0 6 "sys::atomic::new" 2 "sys::shm::span" ∧
-  Requires sys_shm_arena_slice 0 6 "sys::atomic::new" 4 "Switch" ∧
-  Excludes sys_shm_arena_slice 1 2 "sys::shm::span" ∧
-  Excludes sys_shm_arena_slice 8 6 "sys::atomic::new" ∧
-  ops sys_shm_arena_slice 0 = some "_5 = copy off; _6 = copy (*self).arena.start; _4 = move _5 < move _6; if move _4 -> bb1 else -> bb2;" ∧
-  ops sys_shm_arena_slice 1 = some "_0 = Option::None {  }; goto bb10;" ∧
-  ops sys_shm_arena_slice 2 = some "_10 = copy (*self).region.ptr; _11 = copy (*self).region.len; _12 = copy off; _13 = copy len; _9 = bpftime_runtime::sys::shm::span<u8>[{built_in impl Sized for u8}](move _10, move _11, move _12, move _13) -> bb3 (unwind: bb12);" ∧
-  ops sys_shm_arena_slice 4 = some "_14 = @discriminant(_8); switch move _14 -> 0isize: bb5, 1isize: bb8, otherwise: bb11;" ∧
-  ops sys_shm_arena_slice 5 = some "val = copy (_8 as variant ControlFlow::Continue)._0; ptr = copy val; _21 = copy ptr; _20 = core::ptr::non_null::{NonNull<T>}::as_ptr<u8>(move _21) -> bb6 (unwind: bb12);" ∧
-  ops sys_shm_arena_slice 6 = some "_19 = cast<*const u8>(move _20); _22 = copy len; _18 = bpftime_runtime::sys::atomic::{ShmSlice<'a>}::new<'0>(move _19, move _22) -> bb7 (unwind: bb12);" ∧
+  Requires sys_shm_arena_slice 0 4 "sys::shm::span" 2 "Switch" ∧
+  Requires sys_shm_arena_slice 0 8 "sys::atomic::new" 4 "sys::shm::span" ∧
+  Requires sys_shm_arena_slice 0 8 "sys::atomic::new" 6 "Switch" ∧
+  Excludes sys_shm_arena_slice 3 4 "sys::shm::span" ∧
+  Excludes sys_shm_arena_slice 10 8 "sys::atomic::new" ∧
+  ops sys_shm_arena_slice 2 = some "_6 = move _8._0; _4 = move _5 < move _6; if move _4 -> bb3 else -> bb4;" ∧
+  ops sys_shm_arena_slice 3 = some "_0 = Option::None {  }; goto bb12;" ∧
+  ops sys_shm_arena_slice 4 = some "_12 = copy (*self).region.ptr; _13 = copy (*self).region.len; _14 = copy off; _15 = copy len; _11 = bpftime_runtime::sys::shm::span<u8>[{built_in impl Sized for u8}](move _12, move _13, move _14, move _15) -> bb5 (unwind: bb14);" ∧
+  ops sys_shm_arena_slice 6 = some "_16 = @discriminant(_10); switch move _16 -> 0isize: bb7, 1isize: bb10, otherwise: bb13;" ∧
+  ops sys_shm_arena_slice 7 = some "val = copy (_10 as variant ControlFlow::Continue)._0; ptr = copy val; _23 = copy ptr; _22 = core::ptr::non_null::{NonNull<T>}::as_ptr<u8>(move _23) -> bb8 (unwind: bb14);" ∧
+  ops sys_shm_arena_slice 8 = some "_21 = cast<*const u8>(move _22); _24 = copy len; _20 = bpftime_runtime::sys::atomic::{ShmSlice<'a>}::new<'0>(move _21, move _24) -> bb9 (unwind: bb14);" ∧
   Requires sys_atomic_clear 0 1 "Return" 0 "sys::atomic::store_bytes" ∧
   ops sys_atomic_clear 0 = some "_3 = &(*self._0) with_metadata(read self._0.metadata); _4 = Option::None {  }; _2 = store_bytes<'30, '31>(move _3, move _4) -> bb1 (unwind: bb2);" ∧
   Requires sys_atomic_store_bytes 0 17 "core::sync::atomic::store" 16 "core::option::map_or" ∧
@@ -851,18 +851,18 @@ def AllocationOrder : Prop :=
   Requires sys_atomic_store_bytes 0 61 "core::sync::atomic::store" 60 "core::option::map_or" ∧
   Requires sys_atomic_store_bytes 0 84 "core::sync::atomic::store" 83 "core::option::map_or" ∧
   ops sys_atomic_store_bytes 0 = some "_4 = copy src; _6 = &(*dst) with_metadata(read dst.metadata); _5 = core::slice::{[T]}::len<'126, Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]>[{built_in impl Sized for Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}](move _6) -> bb1 (unwind: bb97);" ∧
-  ops sys_atomic_store_bytes 1 = some "_8 = &(*dst) with_metadata(read dst.metadata); _7 = bpftime_runtime::sys::atomic::store_bytes::{closure} { _0: move _8 }; len = map_or<&'194 [u8], usize, bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>>[{built_in impl Sized for &'194 [u8]}, {built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure}<'_0, '_1, '_2, '_3>}<'195, '196, '194, '198>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>}, {built_in impl Destruct for usize}](move _4, move _5, move _7) -> bb2 (unwind: bb97);" ∧
+  ops sys_atomic_store_bytes 1 = some "_8 = &(*dst) with_metadata(read dst.metadata); _7 = bpftime_runtime::sys::atomic::store_bytes::{closure} { _0: move _8 }; len = core::option::{Option<T>[TraitClause0]}::map_or<&'194 [u8], usize, bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>>[{built_in impl Sized for &'194 [u8]}, {built_in impl Sized for usize}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure}<'_0, '_1, '_2, '_3>}<'195, '196, '194, '198>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure}<'195, '196, '194, '198>}, {built_in impl Destruct for usize}](move _4, move _5, move _7) -> bb2 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 15 = some "word_22 = &(*_23); _29 = copy src; _31 = &idx; _30 = bpftime_runtime::sys::atomic::store_bytes::{closure#1} { _0: move _31 }; val_28 = core::option::{Option<T>[TraitClause0]}::and_then<&'392 [u8], [u8; 8usize], bpftime_runtime::sys::atomic::store_bytes::{closure#1}<'393, '394, '392, '396>>[{built_in impl Sized for &'392 [u8]}, {built_in impl Sized for [u8; 8usize]}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure#1}<'393, '394, '392, '396>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure#1}<'_0, '_1, '_2, '_3>}<'393, '394, '392, '396>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure#1}<'393, '394, '392, '396>}](move _29, move _30) -> bb16 (unwind: bb97);" ∧
-  ops sys_atomic_store_bytes 16 = some "_33 = &(*word_22); _35 = copy val_28; _34 = map_or<[u8; 8usize], u64, core::num::{u64}::from_ne_bytes>[{built_in impl Sized for [u8; 8usize]}, {built_in impl Sized for u64}, {built_in impl Sized for core::num::{u64}::from_ne_bytes}, {impl FnOnce<([u8; 8usize],)> for core::num::{u64}::from_ne_bytes}, {built_in impl Destruct for core::num::{u64}::from_ne_bytes}, {built_in impl Destruct for u64}](move _35, const 0u64, const core::num::{u64}::from_ne_bytes) -> bb17 (unwind: bb97);" ∧
+  ops sys_atomic_store_bytes 16 = some "_33 = &(*word_22); _35 = copy val_28; _34 = core::option::{Option<T>[TraitClause0]}::map_or<[u8; 8usize], u64, core::num::{u64}::from_ne_bytes>[{built_in impl Sized for [u8; 8usize]}, {built_in impl Sized for u64}, {built_in impl Sized for core::num::{u64}::from_ne_bytes}, {impl FnOnce<([u8; 8usize],)> for core::num::{u64}::from_ne_bytes}, {built_in impl Destruct for core::num::{u64}::from_ne_bytes}, {built_in impl Destruct for u64}](move _35, const 0u64, const core::num::{u64}::from_ne_bytes) -> bb17 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 17 = some "_36 = core::sync::atomic::Ordering::Relaxed {  }; _32 = core::sync::atomic::{Atomic<u64>[{built_in impl Sized for u64}, impl_AtomicPrimitive_for_u64]}::store<'494>(move _33, move _34, move _36) -> bb18 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 37 = some "word_50 = &(*_51); _57 = copy src; _59 = &idx; _58 = bpftime_runtime::sys::atomic::store_bytes::{closure#2} { _0: move _59 }; val_56 = core::option::{Option<T>[TraitClause0]}::and_then<&'584 [u8], [u8; 4usize], bpftime_runtime::sys::atomic::store_bytes::{closure#2}<'585, '586, '584, '588>>[{built_in impl Sized for &'584 [u8]}, {built_in impl Sized for [u8; 4usize]}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure#2}<'585, '586, '584, '588>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure#2}<'_0, '_1, '_2, '_3>}<'585, '586, '584, '588>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure#2}<'585, '586, '584, '588>}](move _57, move _58) -> bb38 (unwind: bb97);" ∧
-  ops sys_atomic_store_bytes 38 = some "_61 = &(*word_50); _63 = copy val_56; _62 = map_or<[u8; 4usize], u32, core::num::{u32}::from_ne_bytes>[{built_in impl Sized for [u8; 4usize]}, {built_in impl Sized for u32}, {built_in impl Sized for core::num::{u32}::from_ne_bytes}, {impl FnOnce<([u8; 4usize],)> for core::num::{u32}::from_ne_bytes}, {built_in impl Destruct for core::num::{u32}::from_ne_bytes}, {built_in impl Destruct for u32}](move _63, const 0u32, const core::num::{u32}::from_ne_bytes) -> bb39 (unwind: bb97);" ∧
+  ops sys_atomic_store_bytes 38 = some "_61 = &(*word_50); _63 = copy val_56; _62 = core::option::{Option<T>[TraitClause0]}::map_or<[u8; 4usize], u32, core::num::{u32}::from_ne_bytes>[{built_in impl Sized for [u8; 4usize]}, {built_in impl Sized for u32}, {built_in impl Sized for core::num::{u32}::from_ne_bytes}, {impl FnOnce<([u8; 4usize],)> for core::num::{u32}::from_ne_bytes}, {built_in impl Destruct for core::num::{u32}::from_ne_bytes}, {built_in impl Destruct for u32}](move _63, const 0u32, const core::num::{u32}::from_ne_bytes) -> bb39 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 39 = some "_64 = core::sync::atomic::Ordering::Relaxed {  }; _60 = core::sync::atomic::{Atomic<u32>[{built_in impl Sized for u32}, impl_AtomicPrimitive_for_u32]}::store<'686>(move _61, move _62, move _64) -> bb40 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 59 = some "word_78 = &(*_79); _85 = copy src; _87 = &idx; _86 = bpftime_runtime::sys::atomic::store_bytes::{closure#3} { _0: move _87 }; val_84 = core::option::{Option<T>[TraitClause0]}::and_then<&'779 [u8], [u8; 2usize], bpftime_runtime::sys::atomic::store_bytes::{closure#3}<'780, '781, '779, '783>>[{built_in impl Sized for &'779 [u8]}, {built_in impl Sized for [u8; 2usize]}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure#3}<'780, '781, '779, '783>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure#3}<'_0, '_1, '_2, '_3>}<'780, '781, '779, '783>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure#3}<'780, '781, '779, '783>}](move _85, move _86) -> bb60 (unwind: bb97);" ∧
-  ops sys_atomic_store_bytes 60 = some "_89 = &(*word_78); _91 = copy val_84; _90 = map_or<[u8; 2usize], u16, core::num::{u16}::from_ne_bytes>[{built_in impl Sized for [u8; 2usize]}, {built_in impl Sized for u16}, {built_in impl Sized for core::num::{u16}::from_ne_bytes}, {impl FnOnce<([u8; 2usize],)> for core::num::{u16}::from_ne_bytes}, {built_in impl Destruct for core::num::{u16}::from_ne_bytes}, {built_in impl Destruct for u16}](move _91, const 0u16, const core::num::{u16}::from_ne_bytes) -> bb61 (unwind: bb97);" ∧
+  ops sys_atomic_store_bytes 60 = some "_89 = &(*word_78); _91 = copy val_84; _90 = core::option::{Option<T>[TraitClause0]}::map_or<[u8; 2usize], u16, core::num::{u16}::from_ne_bytes>[{built_in impl Sized for [u8; 2usize]}, {built_in impl Sized for u16}, {built_in impl Sized for core::num::{u16}::from_ne_bytes}, {impl FnOnce<([u8; 2usize],)> for core::num::{u16}::from_ne_bytes}, {built_in impl Destruct for core::num::{u16}::from_ne_bytes}, {built_in impl Destruct for u16}](move _91, const 0u16, const core::num::{u16}::from_ne_bytes) -> bb61 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 61 = some "_92 = core::sync::atomic::Ordering::Relaxed {  }; _88 = core::sync::atomic::{Atomic<u16>[{built_in impl Sized for u16}, impl_AtomicPrimitive_for_u16]}::store<'878>(move _89, move _90, move _92) -> bb62 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 82 = some "word_106 = &(*_107); _113 = copy src; _115 = &idx; _114 = bpftime_runtime::sys::atomic::store_bytes::{closure#4} { _0: move _115 }; val_112 = core::option::{Option<T>[TraitClause0]}::and_then<&'971 [u8], [u8; 1usize], bpftime_runtime::sys::atomic::store_bytes::{closure#4}<'972, '973, '971, '975>>[{built_in impl Sized for &'971 [u8]}, {built_in impl Sized for [u8; 1usize]}, {built_in impl Sized for bpftime_runtime::sys::atomic::store_bytes::{closure#4}<'972, '973, '971, '975>}, {impl FnOnce<(&'_2 [u8],)> for bpftime_runtime::sys::atomic::store_bytes::{closure#4}<'_0, '_1, '_2, '_3>}<'972, '973, '971, '975>, {built_in impl Destruct for bpftime_runtime::sys::atomic::store_bytes::{closure#4}<'972, '973, '971, '975>}](move _113, move _114) -> bb83 (unwind: bb97);" ∧
-  ops sys_atomic_store_bytes 83 = some "_117 = &(*word_106); _119 = copy val_112; _118 = map_or<[u8; 1usize], u8, core::num::{u8}::from_ne_bytes>[{built_in impl Sized for [u8; 1usize]}, {built_in impl Sized for u8}, {built_in impl Sized for core::num::{u8}::from_ne_bytes}, {impl FnOnce<([u8; 1usize],)> for core::num::{u8}::from_ne_bytes}, {built_in impl Destruct for core::num::{u8}::from_ne_bytes}, {built_in impl Destruct for u8}](move _119, const 0u8, const core::num::{u8}::from_ne_bytes) -> bb84 (unwind: bb97);" ∧
+  ops sys_atomic_store_bytes 83 = some "_117 = &(*word_106); _119 = copy val_112; _118 = core::option::{Option<T>[TraitClause0]}::map_or<[u8; 1usize], u8, core::num::{u8}::from_ne_bytes>[{built_in impl Sized for [u8; 1usize]}, {built_in impl Sized for u8}, {built_in impl Sized for core::num::{u8}::from_ne_bytes}, {impl FnOnce<([u8; 1usize],)> for core::num::{u8}::from_ne_bytes}, {built_in impl Destruct for core::num::{u8}::from_ne_bytes}, {built_in impl Destruct for u8}](move _119, const 0u8, const core::num::{u8}::from_ne_bytes) -> bb84 (unwind: bb97);" ∧
   ops sys_atomic_store_bytes 84 = some "_120 = core::sync::atomic::Ordering::Relaxed {  }; _116 = core::sync::atomic::{Atomic<u8>[{built_in impl Sized for u8}, impl_AtomicPrimitive_for_u8]}::store<'1070>(move _117, move _118, move _120) -> bb85 (unwind: bb97);"
 
 theorem allocationOrder : AllocationOrder :=
@@ -903,11 +903,11 @@ theorem allocationOrder : AllocationOrder :=
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
    rfl,
-   requires_of_cut [0] [] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 10] [2, 3, 4, 5] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 10, 12] [2, 3, 4, 5] (by decide +kernel),
-   excludes_walk [1, 10] (by decide +kernel),
-   excludes_walk [8, 9, 10, 12] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 14, 15] [1, 2] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 12, 14, 15] [1, 2, 4, 5, 6, 7] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 12, 14, 15] [1, 2, 4, 5, 6, 7] (by decide +kernel),
+   excludes_walk [3, 12] (by decide +kernel),
+   excludes_walk [10, 11, 12, 14] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0] [] (by decide +kernel),
    rfl,
@@ -923,7 +923,7 @@ def ViewOrder : Prop :=
   Requires shm_segment_slab 0 3 "sys::shm::from_region" 0 "sys::shm::payload" ∧
   Requires shm_segment_slab 0 4 "core::option::filter" 3 "sys::shm::from_region" ∧
   Excludes shm_segment_slab 6 4 "core::option::filter" ∧
-  ops shm_segment_slab 0 = some "_6 = &(*self); _7 = copy (*ent).offset; _8 = copy (*ent).len; _5 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::payload<'35, Header, Handler, AsyncRing, u8>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, {built_in impl Sized for u8}](move _6, move _7, move _8) -> bb1 (unwind: bb10);" ∧
+  ops shm_segment_slab 0 = some "_6 = &(*self); _7 = copy (*ent).offset; _8 = copy (*ent).len; _5 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::payload<'35, Header, Handler, AsyncRing, u8>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header, {built_in impl Sized for u8}](move _6, move _7, move _8) -> bb1 (unwind: bb10);" ∧
   ops shm_segment_slab 2 = some "_9 = @discriminant(_4); switch move _9 -> 0isize: bb3, 1isize: bb6, otherwise: bb9;" ∧
   ops shm_segment_slab 3 = some "val = copy (_4 as variant ControlFlow::Continue)._0; base = copy val; // Retain the allocation pointer. A pointer derived from &Slab cannot // address the aligned locks and payload that follow the header. _14 = copy base; _15 = copy (*ent).len; _13 = from_region<'1, Slab>[{built_in impl Sized for Slab}](move _14, move _15, const 0usize) -> bb4 (unwind: bb10);" ∧
   ops shm_segment_slab 4 = some "_17 = &(*ent); _16 = bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::slab::{closure} { _0: move _17 }; _0 = core::option::{Option<T>[TraitClause0]}::filter<View<'110, Slab>[{built_in impl Sized for Slab}], bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::slab::{closure}<'111, '112, '110, '114>>[{built_in impl Sized for View<'110, Slab>[{built_in impl Sized for Slab}]}, {built_in impl Sized for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::slab::{closure}<'111, '112, '110, '114>}, for<'_0_1> {impl FnOnce<(&'_4 View<'_2, Slab>[{built_in impl Sized for Slab}],)> for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::slab::{closure}<'_0, '_1, '_2, '_3>}<'111, '112, '110, '114, '134>, {built_in impl Destruct for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::slab::{closure}<'111, '112, '110, '114>}, {built_in impl Destruct for View<'110, Slab>[{built_in impl Sized for Slab}]}](move _13, move _16) -> bb5 (unwind: bb10);" ∧
@@ -952,21 +952,21 @@ def ViewOrder : Prop :=
   Requires shm_segment_entry 0 2 "Return" 1 "core::option::and_then" ∧
   ops shm_segment_entry 0 = some "_4 = &(*self); _5 = copy fd; _3 = bpftime_runtime::shm::handler_manager::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::handler<'108>(move _4, move _5, const 1i32) -> bb1 (unwind: bb3);" ∧
   ops shm_segment_entry 1 = some "_7 = &(*self); _6 = bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::entry::{closure} { _0: move _7 }; _0 = core::option::{Option<T>[TraitClause0]}::and_then<&'249 Handler, (&'250 Handler, View<'251, Slab>[{built_in impl Sized for Slab}]), bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::entry::{closure}<'255, '249, '257, '258, '259>>[{built_in impl Sized for &'249 Handler}, {built_in impl Sized for (&'250 Handler, View<'251, Slab>[{built_in impl Sized for Slab}])}, {built_in impl Sized for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::entry::{closure}<'255, '249, '257, '258, '259>}, {impl FnOnce<(&'_1 Handler,)> for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::entry::{closure}<'_0, '_1, '_2, '_3, '_4>}<'255, '249, '257, '258, '259>, {built_in impl Destruct for bpftime_runtime::shm::segment::{Region<Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}]}::entry::{closure}<'255, '249, '257, '258, '259>}](move _3, move _6) -> bb2 (unwind: bb3);" ∧
-  Requires shm_handler_manager_handler 0 3 "sys::shm::slot" 0 "shm::handler_manager::live" ∧
-  Requires shm_handler_manager_handler 0 6 "core::cell::get" 5 "Switch" ∧
-  Requires shm_handler_manager_handler 0 10 "core::bool::then_some" 6 "core::cell::get" ∧
-  Excludes shm_handler_manager_handler 2 3 "sys::shm::slot" ∧
-  Excludes shm_handler_manager_handler 12 6 "core::cell::get" ∧
-  ops shm_handler_manager_handler 0 = some "_6 = &(*(*self).table) with_metadata(read (*self).table.metadata); _7 = copy fd; _5 = bpftime_runtime::shm::handler_manager::live<'49>(move _6, move _7) -> bb1 (unwind: bb16);" ∧
-  ops shm_handler_manager_handler 1 = some "_4 = move _5 == const 0u64; if move _4 -> bb2 else -> bb3;" ∧
-  ops shm_handler_manager_handler 2 = some "_0 = Option::None {  }; goto bb14;" ∧
-  ops shm_handler_manager_handler 3 = some "// LIVE checks the index and publishes the initialized slot until close. _14 = &(*self); _15 = copy fd; _13 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::slot<'60, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}](move _14, move _15) -> bb4 (unwind: bb16);" ∧
-  ops shm_handler_manager_handler 5 = some "_16 = @discriminant(_12); switch move _16 -> 0isize: bb6, 1isize: bb12, otherwise: bb15;" ∧
-  ops shm_handler_manager_handler 6 = some "val = copy (_12 as variant ControlFlow::Continue)._0; _11 = copy val; _10 = &(*_11); _9 = core::cell::{UnsafeCell<T>[TraitClause0]}::get<'95, Handler>[{built_in impl MetaSized for Handler}](move _10) -> bb7 (unwind: bb16);" ∧
-  ops shm_handler_manager_handler 7 = some "ent = &(*_9); _22 = copy kind; _21 = move _22 == const 0i32; if move _21 -> bb8 else -> bb9;" ∧
-  ops shm_handler_manager_handler 8 = some "_20 = const true; goto bb10;" ∧
-  ops shm_handler_manager_handler 9 = some "_23 = copy (*ent).kind; _24 = copy kind; _20 = move _23 == move _24; goto bb10;" ∧
-  ops shm_handler_manager_handler 10 = some "_25 = &(*ent); _0 = then_some<&'130 Handler>[{built_in impl Sized for &'130 Handler}, {built_in impl Destruct for &'130 Handler}](move _20, move _25) -> bb11 (unwind: bb16);" ∧
+  Requires shm_handler_manager_handler 0 4 "sys::shm::slot" 1 "shm::handler_manager::live" ∧
+  Requires shm_handler_manager_handler 0 7 "core::cell::get" 6 "Switch" ∧
+  Requires shm_handler_manager_handler 0 12 "core::bool::then_some" 7 "core::cell::get" ∧
+  Excludes shm_handler_manager_handler 3 4 "sys::shm::slot" ∧
+  Excludes shm_handler_manager_handler 14 7 "core::cell::get" ∧
+  ops shm_handler_manager_handler 1 = some "_6 = &(*_7) with_metadata(read _7.metadata); _9 = copy fd; _5 = bpftime_runtime::shm::handler_manager::live<'56>(move _6, move _9) -> bb2 (unwind: bb18);" ∧
+  ops shm_handler_manager_handler 2 = some "_4 = move _5 == const 0u64; if move _4 -> bb3 else -> bb4;" ∧
+  ops shm_handler_manager_handler 3 = some "_0 = Option::None {  }; goto bb16;" ∧
+  ops shm_handler_manager_handler 4 = some "// LIVE checks the index and publishes the initialized slot until close. _17 = &(*self); _18 = copy fd; _16 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::slot<'67, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header](move _17, move _18) -> bb5 (unwind: bb18);" ∧
+  ops shm_handler_manager_handler 6 = some "_19 = @discriminant(_15); switch move _19 -> 0isize: bb7, 1isize: bb14, otherwise: bb17;" ∧
+  ops shm_handler_manager_handler 7 = some "val = copy (_15 as variant ControlFlow::Continue)._0; _14 = copy val; _13 = &(*_14); _12 = core::cell::{UnsafeCell<T>[TraitClause0]}::get<'102, MaybeUninit<Handler>[{built_in impl Sized for Handler}]>[{built_in impl MetaSized for MaybeUninit<Handler>[{built_in impl Sized for Handler}]}](move _13) -> bb8 (unwind: bb18);" ∧
+  ops shm_handler_manager_handler 9 = some "_25 = copy kind; _24 = move _25 == const 0i32; if move _24 -> bb10 else -> bb11;" ∧
+  ops shm_handler_manager_handler 10 = some "_23 = const true; goto bb12;" ∧
+  ops shm_handler_manager_handler 11 = some "_26 = copy (*ent).kind; _27 = copy kind; _23 = move _26 == move _27; goto bb12;" ∧
+  ops shm_handler_manager_handler 12 = some "_28 = &(*ent); _0 = then_some<&'141 Handler>[{built_in impl Sized for &'141 Handler}, {built_in impl Destruct for &'141 Handler}](move _23, move _28) -> bb13 (unwind: bb18);" ∧
   Requires shm_segment_entry_call_once 0 3 "Goto" 0 "shm::segment::slab" ∧
   Requires shm_segment_entry_call_once 0 3 "Goto" 2 "Switch" ∧
   Excludes shm_segment_entry_call_once 4 3 "Goto" ∧
@@ -975,13 +975,13 @@ def ViewOrder : Prop :=
   ops shm_segment_entry_call_once 3 = some "val = move (_7 as variant ControlFlow::Continue)._0; _6 = move val; _4 = (move _5, move _6); _0 = Option::Some { _0: move _4 }; goto bb6;" ∧
   ops shm_segment_entry_call_once 4 = some "residual = copy (_7 as variant ControlFlow::Break)._0; _13 = copy residual; _0 = impl_FromResidual_Option_for_Option::from_residual<(&'275 Handler, View<'276, Slab>[{built_in impl Sized for Slab}])>[{built_in impl Sized for (&'275 Handler, View<'276, Slab>[{built_in impl Sized for Slab}])}](move _13) -> bb5 (unwind: bb8);" ∧
   Requires shm_hash_slot 0 3 "shm::hash::slot_offset" 1 "Switch" ∧
-  Requires shm_hash_slot 0 4 "sys::shm::offset" 3 "shm::hash::slot_offset" ∧
-  Excludes shm_hash_slot 2 4 "sys::shm::offset" ∧
-  ops shm_hash_slot 2 = some "_0 = Option::None {  }; // All callers validate the aligned slot extent before walking the chain. goto bb7;" ∧
+  Requires shm_hash_slot 0 4 "sys::shm::slice" 3 "shm::hash::slot_offset" ∧
+  Excludes shm_hash_slot 2 4 "sys::shm::slice" ∧
+  ops shm_hash_slot 2 = some "_0 = Option::None {  }; goto bb11;" ∧
   ops shm_hash_slot 1 = some "_5 = copy (*_6).max_elements; _3 = move _4 >= move _5; if move _3 -> bb2 else -> bb3;" ∧
   Requires shm_lpm_trie_node 0 9 "sys::shm::slice" 1 "Switch" ∧
-  Requires shm_lpm_trie_node 0 12 "core::slice::first" 9 "sys::shm::slice" ∧
-  Requires shm_lpm_trie_node 0 19 "sys::shm::slice" 12 "core::slice::first" ∧
+  Requires shm_lpm_trie_node 0 10 "core::option::branch" 9 "sys::shm::slice" ∧
+  Requires shm_lpm_trie_node 0 19 "sys::shm::slice" 10 "core::option::branch" ∧
   Requires shm_lpm_trie_node 0 22 "Goto" 19 "sys::shm::slice" ∧
   Excludes shm_lpm_trie_node 2 9 "sys::shm::slice" ∧
   ops shm_lpm_trie_node 2 = some "_0 = Option::None {  }; goto bb34;" ∧
@@ -1037,29 +1037,29 @@ theorem viewOrder : ViewOrder :=
    requires_of_cut [0] [] (by decide +kernel),
    requires_of_cut [0, 1, 3] [1] (by decide +kernel),
    rfl, rfl,
-   requires_of_cut [0] [1] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 14, 16] [1, 3, 4, 5] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 15, 16] [1, 3, 4, 5, 6, 7, 8] (by decide +kernel),
-   excludes_walk [2, 14] (by decide +kernel),
-   excludes_walk [12, 13, 14, 16] (by decide +kernel),
+   requires_of_cut [0, 1, 18] [1, 2] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 16, 18] [1, 2, 4, 5, 6] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 14, 15, 16, 17, 18] [1, 2, 4, 5, 6, 7, 8, 9, 10] (by decide +kernel),
+   excludes_walk [3, 16] (by decide +kernel),
+   excludes_walk [14, 15, 16, 18] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0] [1, 2] (by decide +kernel),
    requires_of_cut [0, 1, 2, 8] [1, 2] (by decide +kernel),
    excludes_walk [4, 5, 6, 8] (by decide +kernel),
    rfl, rfl, rfl, rfl,
-   requires_of_cut [0, 1, 8] [1] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 7, 8] [1, 3] (by decide +kernel),
-   excludes_walk [2, 7] (by decide +kernel),
+  requires_of_cut [0, 1, 13] [1] (by decide +kernel),
+  requires_of_cut [0, 1, 2, 3, 11, 13] [1, 3] (by decide +kernel),
+  excludes_walk [2, 11] (by decide +kernel),
    rfl, rfl,
-   requires_of_cut [0, 1, 38] [1, 3, 4, 5, 6, 7, 8] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 34, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9, 10, 11] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 30, 31, 32, 33, 34, 35, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] (by decide +kernel),
-   excludes_walk [2, 34] (by decide +kernel),
+  requires_of_cut [0, 1, 38] [1, 3, 4, 5, 6, 7, 8] (by decide +kernel),
+  requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 34, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9] (by decide +kernel),
+  requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 34, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] (by decide +kernel),
+  requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38] [1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21] (by decide +kernel),
+  excludes_walk [2, 34] (by decide +kernel),
    rfl,
-   excludes_walk [30, 31, 32, 33, 34, 38] (by decide +kernel),
+  excludes_walk [30, 31, 32, 33, 34, 38] (by decide +kernel),
    rfl, rfl,
-   excludes_walk [23, 24, 33, 34, 38] (by decide +kernel),
+  excludes_walk [23, 24, 33, 34, 38] (by decide +kernel),
    rfl, rfl, rfl,
    requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 152, 153, 154, 155, 156, 157] [1, 2, 4, 5, 7, 12, 13, 14, 16, 39, 40, 41, 42, 63, 113, 114] (by decide +kernel),
    requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 152, 153, 154, 155, 156, 157] [1, 2, 4, 5, 7, 12, 13, 14, 16, 39, 40, 41, 42, 63, 113, 114, 124, 125] (by decide +kernel),
@@ -1101,10 +1101,10 @@ theorem program_before_link {t} (p : Walk shm_handler_manager_create_link 0 t 12
   · exact ⟨mem, noFailure⟩
 
 def BufferOrder : Prop :=
-  Requires name_bytes 0 3 "core::ffi::c_str::from_ptr" 0 "core::ptr::const_ptr::is_null" ∧
-  Excludes name_bytes 2 3 "core::ffi::c_str::from_ptr" ∧
-  ops name_bytes 2 = some "_10 = read bpftime_runtime::name_bytes::{promoted_const}<'11>; _5 = &(*_10); _4 = &(*_5); _0 = unsize_cast<&'13 [u8], 0usize>(move _4); goto bb6;" ∧
-  ops name_bytes 1 = some "if move _2 -> bb2 else -> bb3;" ∧
+  Requires ffi_name_bytes 0 3 "core::ffi::c_str::from_ptr" 0 "core::ptr::const_ptr::is_null" ∧
+  Excludes ffi_name_bytes 2 3 "core::ffi::c_str::from_ptr" ∧
+  ops ffi_name_bytes 2 = some "_10 = read bpftime_runtime::ffi::name_bytes::{promoted_const}<'11>; _5 = &(*_10); _4 = &(*_5); _0 = unsize_cast<&'13 [u8], 0usize>(move _4); goto bb6;" ∧
+  ops ffi_name_bytes 1 = some "if move _2 -> bb2 else -> bb3;" ∧
   Requires prog_instruction_bytes 0 4 "core::num::checked_add" 1 "core::num::checked_mul" ∧
   Requires prog_instruction_bytes 0 7 "Switch" 4 "core::num::checked_add" ∧
   Requires prog_instruction_bytes 0 10 "core::bool::then_some" 7 "Switch" ∧
@@ -1124,7 +1124,7 @@ def BufferOrder : Prop :=
   Requires ffi_bpftime_progs_create 0 6 "core::slice::raw::from_raw_parts" 0 "prog::instruction_bytes" ∧
   Requires ffi_bpftime_progs_create 0 6 "core::slice::raw::from_raw_parts" 3 "Switch" ∧
   Requires ffi_bpftime_progs_create 0 8 "shm::handler_manager::publish_program" 6 "core::slice::raw::from_raw_parts" ∧
-  Requires ffi_bpftime_progs_create 0 8 "shm::handler_manager::publish_program" 7 "name_bytes" ∧
+  Requires ffi_bpftime_progs_create 0 8 "shm::handler_manager::publish_program" 7 "ffi::name_bytes" ∧
   Excludes ffi_bpftime_progs_create 2 6 "core::slice::raw::from_raw_parts" ∧
   Excludes ffi_bpftime_progs_create 4 6 "core::slice::raw::from_raw_parts" ∧
   ops ffi_bpftime_progs_create 0 = some "_9 = copy code; _8 = cast_expose<usize>(move _9); _10 = copy cnt; _7 = instruction_bytes(move _8, move _10) -> bb1 (unwind: bb12);" ∧
@@ -1164,28 +1164,20 @@ def BufferOrder : Prop :=
   ops shm_handler_manager_insn_words 4 = some "val = copy (_5 as variant ControlFlow::Continue)._0; bytes = copy val; _15 = copy bytes; _16 = copy (*self).len; _14 = move _15 > move _16; if move _14 -> bb5 else -> bb6;" ∧
   ops shm_handler_manager_insn_words 5 = some "_0 = Option::None {  }; goto bb10;" ∧
   ops shm_handler_manager_insn_words 6 = some "_19 = copy data; _18 = cast<*const u8>(move _19); _20 = copy (*self).aux; _17 = words<Insn>[{built_in impl Sized for Insn}, impl_Copy_for_Insn](move _18, move _20) -> bb7 (unwind: bb13);" ∧
-  Requires shm_handler_manager_object_slice 0 3 "sys::shm::payload" 0 "shm::segment::mapped" ∧
-  Requires shm_handler_manager_object_slice 0 7 "sys::atomic::new" 3 "sys::shm::payload" ∧
-  Requires shm_handler_manager_object_slice 0 7 "sys::atomic::new" 5 "Switch" ∧
-  Requires shm_handler_manager_object_slice 0 8 "Goto" 7 "sys::atomic::new" ∧
-  Excludes shm_handler_manager_object_slice 12 3 "sys::shm::payload" ∧
-  Excludes shm_handler_manager_object_slice 9 7 "sys::atomic::new" ∧
-  ops shm_handler_manager_object_slice 0 = some "_3 = copy (*handler).aot_len; len = cast<usize>(move _3); _10 = mapped() -> bb1 (unwind: bb17);" ∧
-  ops shm_handler_manager_object_slice 2 = some "_11 = @discriminant(_9); switch move _11 -> 0isize: bb3, 1isize: bb12, otherwise: bb16;" ∧
-  ops shm_handler_manager_object_slice 3 = some "val_14 = copy (_9 as variant ControlFlow::Continue)._0; _8 = copy val_14; _7 = &(*_8); _16 = copy (*handler).value; _15 = cast<usize>(move _16); _17 = copy len; _6 = bpftime_runtime::sys::shm::{Region<H, S, Q>[TraitClause0, TraitClause1, TraitClause2]}::payload<'76, Header, Handler, AsyncRing, u8>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, {built_in impl Sized for u8}](move _7, move _15, move _17) -> bb4 (unwind: bb17);" ∧
-  ops shm_handler_manager_object_slice 5 = some "_18 = @discriminant(_5); switch move _18 -> 0isize: bb6, 1isize: bb9, otherwise: bb11;" ∧
-  ops shm_handler_manager_object_slice 6 = some "val_21 = copy (_5 as variant ControlFlow::Continue)._0; ptr = copy val_21; _25 = copy ptr; _24 = core::ptr::non_null::{NonNull<T>}::as_ptr<u8>(move _25) -> bb7 (unwind: bb17);" ∧
-  ops shm_handler_manager_object_slice 7 = some "_23 = cast<*const u8>(move _24); _26 = copy len; _22 = bpftime_runtime::sys::atomic::{ShmSlice<'a>}::new<'0>(move _23, move _26) -> bb8 (unwind: bb17);" ∧
-  ops shm_handler_manager_object_slice 8 = some "_0 = Option::Some { _0: move _22 }; goto bb15;" ∧
-  ops shm_handler_manager_object_slice 9 = some "residual_19 = copy (_5 as variant ControlFlow::Break)._0; _20 = copy residual_19; _0 = impl_FromResidual_Option_for_Option::from_residual<ShmSlice<'104>>[{built_in impl Sized for ShmSlice<'104>}](move _20) -> bb10 (unwind: bb17);" ∧
-  ops shm_handler_manager_object_slice 12 = some "residual_12 = copy (_9 as variant ControlFlow::Break)._0; _13 = copy residual_12; _0 = impl_FromResidual_Option_for_Option::from_residual<ShmSlice<'89>>[{built_in impl Sized for ShmSlice<'89>}](move _13) -> bb13 (unwind: bb17);" ∧
+  Requires shm_handler_manager_object_slice 0 3 "sys::shm::arena_slice" 0 "shm::segment::mapped" ∧
+  Requires shm_handler_manager_object_slice 0 3 "sys::shm::arena_slice" 2 "Switch" ∧
+  Excludes shm_handler_manager_object_slice 5 3 "sys::shm::arena_slice" ∧
+  ops shm_handler_manager_object_slice 0 = some "_5 = mapped() -> bb1 (unwind: bb9);" ∧
+  ops shm_handler_manager_object_slice 2 = some "_6 = @discriminant(_4); switch move _6 -> 0isize: bb3, 1isize: bb5, otherwise: bb8;" ∧
+  ops shm_handler_manager_object_slice 3 = some "val = copy (_4 as variant ControlFlow::Continue)._0; _3 = copy val; _2 = &(*_3); _11 = copy (*handler).value; _10 = cast<usize>(move _11); _13 = copy (*handler).aot_len; _12 = cast<usize>(move _13); _0 = arena_slice<'74, Header, Handler, AsyncRing>[{built_in impl Sized for Header}, {built_in impl Sized for Handler}, {built_in impl Sized for AsyncRing}, impl_ShmPod_for_Header](move _2, move _10, move _12) -> bb4 (unwind: bb9);" ∧
+  ops shm_handler_manager_object_slice 5 = some "residual = copy (_4 as variant ControlFlow::Break)._0; _8 = copy residual; _0 = impl_FromResidual_Option_for_Option::from_residual<ShmSlice<'87>>[{built_in impl Sized for ShmSlice<'87>}](move _8) -> bb6 (unwind: bb9);" ∧
   Requires sys_shm_payload 0 4 "sys::shm::span" 2 "Switch" ∧
   Excludes sys_shm_payload 3 4 "sys::shm::span" ∧
   ops sys_shm_payload 0 = some "_5 = copy off; _7 = copy (*self).arena.start; _8 = add_with_overflow<usize>[{built_in impl Sized for usize}, impl_Copy_for_usize](copy _7, const 16usize) -> bb1 (unwind: bb8);" ∧
   ops sys_shm_payload 1 = some "assert assert(move _8._1 == false) (overflow) -> bb2 (unwind: bb7);" ∧
   ops sys_shm_payload 2 = some "_6 = move _8._0; _4 = move _5 < move _6; if move _4 -> bb3 else -> bb4;" ∧
   ops sys_shm_payload 3 = some "_0 = Option::None {  }; goto bb6;" ∧
-  ops sys_shm_payload 4 = some "_9 = copy (*self).region.ptr; _10 = copy (*self).region.len; _11 = copy off; _12 = copy len; _0 = bpftime_runtime::sys::shm::span<T>[TraitClause3](move _9, move _10, move _11, move _12) -> bb5 (unwind: bb7);" ∧
+  ops sys_shm_payload 4 = some "_9 = copy (*self).region.ptr; _10 = copy (*self).region.len; _11 = copy off; _12 = copy len; _0 = bpftime_runtime::sys::shm::span<T>[TraitClause4](move _9, move _10, move _11, move _12) -> bb5 (unwind: bb7);" ∧
   Requires sys_shm_map 0 30 "core::option::filter" 29 "core::ptr::non_null::new" ∧
   Requires sys_shm_map 0 31 "core::option::ok_or" 30 "core::option::filter" ∧
   Requires sys_shm_map 0 34 "Drop" 31 "core::option::ok_or" ∧
@@ -1259,12 +1251,9 @@ theorem bufferOrder : BufferOrder :=
    excludes_walk [8, 9, 10, 11, 13] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0] [1, 2] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 12, 13, 14, 15, 16, 17] [1, 2, 3, 4, 5, 6] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 12, 13, 14, 15, 16, 17] [1, 2, 3, 4, 5, 6] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 15, 16, 17] [1, 2, 3, 4, 5, 6, 7] (by decide +kernel),
-   excludes_walk [12, 13, 14, 15, 17] (by decide +kernel),
-   excludes_walk [9, 10, 14, 15, 17] (by decide +kernel),
-   rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
+   requires_of_cut [0, 1, 2, 9] [1, 2] (by decide +kernel),
+   excludes_walk [5, 6, 7, 9] (by decide +kernel),
+   rfl, rfl, rfl, rfl,
    requires_of_cut [0, 1, 2, 7, 8] [1, 2] (by decide +kernel),
    excludes_walk [3, 6] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl,
@@ -1290,15 +1279,16 @@ theorem bufferOrder : BufferOrder :=
    rfl⟩
 
 def DispatchOrder : Prop :=
-  Requires ffi_bpftime_attach_ctx_register_ops 0 3 "core::slice::raw::from_raw_parts" 0 "core::option::filter" ∧
-  Requires ffi_bpftime_attach_ctx_register_ops 0 3 "core::slice::raw::from_raw_parts" 1 "Switch" ∧
-  Requires ffi_bpftime_attach_ctx_register_ops 0 4 "ffi::register_c_ops" 3 "core::slice::raw::from_raw_parts" ∧
-  Excludes ffi_bpftime_attach_ctx_register_ops 2 3 "core::slice::raw::from_raw_parts" ∧
-  ops ffi_bpftime_attach_ctx_register_ops 0 = some "_8 = copy ops_4; _10 = &types; _9 = bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure} { _0: move _10 }; _7 = core::option::{Option<T>[TraitClause0]}::filter<&'112 COps, bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>>[{built_in impl Sized for &'112 COps}, {built_in impl Sized for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>}, for<'_0_1> {impl FnOnce<(&'_3 &'_1 COps,)> for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'_0, '_1, '_2>}<'113, '112, '115, '131>, {built_in impl Destruct for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>}, {built_in impl Destruct for &'112 COps}](move _8, move _9) -> bb1 (unwind: bb8);" ∧
-  ops ffi_bpftime_attach_ctx_register_ops 1 = some "_11 = @discriminant(_7); switch move _11 -> 0isize: bb2, 1isize: bb3, otherwise: bb7;" ∧
+  Requires ffi_bpftime_attach_ctx_register_ops 0 7 "core::slice::raw::from_raw_parts" 0 "core::option::filter" ∧
+  Requires ffi_bpftime_attach_ctx_register_ops 0 7 "core::slice::raw::from_raw_parts" 3 "Switch" ∧
+  Requires ffi_bpftime_attach_ctx_register_ops 0 8 "ffi::register_c_ops" 7 "core::slice::raw::from_raw_parts" ∧
+  Excludes ffi_bpftime_attach_ctx_register_ops 2 7 "core::slice::raw::from_raw_parts" ∧
+  Excludes ffi_bpftime_attach_ctx_register_ops 4 7 "core::slice::raw::from_raw_parts" ∧
+  ops ffi_bpftime_attach_ctx_register_ops 0 = some "_8 = copy ops_4; _10 = &types; _9 = bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure} { _0: move _10 }; _7 = core::option::{Option<T>[TraitClause0]}::filter<&'112 COps, bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>>[{built_in impl Sized for &'112 COps}, {built_in impl Sized for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>}, for<'_0_1> {impl FnOnce<(&'_3 &'_1 COps,)> for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'_0, '_1, '_2>}<'113, '112, '115, '131>, {built_in impl Destruct for bpftime_runtime::ffi::bpftime_attach_ctx_register_ops::{closure}<'113, '112, '115>}, {built_in impl Destruct for &'112 COps}](move _8, move _9) -> bb1 (unwind: bb12);" ∧
   ops ffi_bpftime_attach_ctx_register_ops 2 = some "_0 = read INVALID; goto bb6;" ∧
-  ops ffi_bpftime_attach_ctx_register_ops 3 = some "v = copy (_7 as variant Option::Some)._0; ops_6 = copy v; _13 = copy ctx; _16 = copy types; _17 = copy count; _15 = from_raw_parts<'206, i32>[{built_in impl Sized for i32}](move _16, move _17) -> bb4 (unwind: bb8);" ∧
-  ops ffi_bpftime_attach_ctx_register_ops 4 = some "_14 = &(*_15) with_metadata(read _15.metadata); _18 = copy (*ops_6); _19 = copy obj; _0 = register_c_ops<'211>(move _13, move _14, move _18, move _19) -> bb5 (unwind: bb8);" ∧
+  ops ffi_bpftime_attach_ctx_register_ops 3 = some "v = copy (_7 as variant Option::Some)._0; ops_6 = copy v; _14 = copy count; _13 = move _14 > const 64usize; if move _13 -> bb4 else -> bb7;" ∧
+  ops ffi_bpftime_attach_ctx_register_ops 7 = some "_17 = copy ctx; _20 = copy types; _21 = copy count; _19 = from_raw_parts<'206, i32>[{built_in impl Sized for i32}](move _20, move _21) -> bb8 (unwind: bb12);" ∧
+  ops ffi_bpftime_attach_ctx_register_ops 8 = some "_18 = &(*_19) with_metadata(read _19.metadata); _22 = copy (*ops_6); _23 = copy obj; _0 = register_c_ops<'211>(move _17, move _18, move _22, move _23) -> bb9 (unwind: bb12);" ∧
   Requires ffi_bpftime_attach_ctx_register_ops_call_once 0 1 "Return" 0 "core::ptr::const_ptr::is_null" ∧
   ops ffi_bpftime_attach_ctx_register_ops_call_once 0 = some "_3 = noretag move tupled_args._0; _5 = copy (*_1._0); _4 = core::ptr::const_ptr::{*const T}::is_null<i32>(move _5) -> bb1 (unwind: bb2);" ∧
   ops ffi_bpftime_attach_ctx_register_ops_call_once 1 = some "_0 = ~(move _4); return;" ∧
@@ -1310,30 +1300,30 @@ def DispatchOrder : Prop :=
   ops ffi_bpftime_attach_ctx_init_from_handlers 2 = some "out = move (failed as variant Option::Some)._0; _8 = copy res; _7 = impl_Ord_for_i32::max(move _8, const 0i32) -> bb3 (unwind: bb6);" ∧
   ops ffi_bpftime_attach_ctx_init_from_handlers 3 = some "(*out) = move _7; goto bb4;" ∧
   ops ffi_bpftime_attach_ctx_init_from_handlers 4 = some "_9 = copy res; _0 = impl_Ord_for_i32::min(move _9, const 0i32) -> bb5 (unwind: bb6);" ∧
-  Requires ffi_register_c_ops 0 19 "attach::owner::with_attach_writer" 0 "core::option::is_none" ∧
-  Requires ffi_register_c_ops 0 19 "attach::owner::with_attach_writer" 9 "Switch" ∧
-  Requires ffi_register_c_ops 0 19 "attach::owner::with_attach_writer" 10 "core::slice::is_empty" ∧
-  Requires ffi_register_c_ops 0 19 "attach::owner::with_attach_writer" 15 "Switch" ∧
-  Excludes ffi_register_c_ops 13 19 "attach::owner::with_attach_writer" ∧
-  Excludes ffi_register_c_ops 16 19 "attach::owner::with_attach_writer" ∧
-  ops ffi_register_c_ops 0 = some "_7 = &ops.attach; _6 = is_none<'29, unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32}](move _7) -> bb1 (unwind: bb24);" ∧
+  Requires ffi_register_c_ops 0 14 "attach::owner::with_attach_writer" 0 "core::option::is_none" ∧
+  Requires ffi_register_c_ops 0 14 "attach::owner::with_attach_writer" 9 "Switch" ∧
+  Requires ffi_register_c_ops 0 14 "attach::owner::with_attach_writer" 10 "core::slice::is_empty" ∧
+  Requires ffi_register_c_ops 0 14 "attach::owner::with_attach_writer" 11 "Switch" ∧
+  Excludes ffi_register_c_ops 13 14 "attach::owner::with_attach_writer" ∧
+  Excludes ffi_register_c_ops 16 14 "attach::owner::with_attach_writer" ∧
+  ops ffi_register_c_ops 0 = some "_7 = &ops.attach; _6 = is_none<'28, unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, unsafe extern \"C\" fn(*mut c_void, *mut c_void, usize, *mut u64) -> i32, *mut c_void, *mut c_void, i32) -> i32}](move _7) -> bb1 (unwind: bb19);" ∧
   ops ffi_register_c_ops 1 = some "if move _6 -> bb2 else -> bb3;" ∧
   ops ffi_register_c_ops 2 = some "goto bb6;" ∧
-  ops ffi_register_c_ops 3 = some "_9 = &ops.detach; _8 = is_none<'33, unsafe extern \"C\" fn(*mut c_void, i32) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, i32) -> i32}](move _9) -> bb4 (unwind: bb24);" ∧
+  ops ffi_register_c_ops 3 = some "_9 = &ops.detach; _8 = is_none<'32, unsafe extern \"C\" fn(*mut c_void, i32) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, i32) -> i32}](move _9) -> bb4 (unwind: bb19);" ∧
   ops ffi_register_c_ops 4 = some "if move _8 -> bb5 else -> bb7;" ∧
   ops ffi_register_c_ops 5 = some "goto bb6;" ∧
   ops ffi_register_c_ops 6 = some "bad = const true; goto bb9;" ∧
-  ops ffi_register_c_ops 7 = some "_10 = &ops.parse; bad = is_none<'37, unsafe extern \"C\" fn(*mut c_void, *const i8, *mut *mut c_void) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, *const i8, *mut *mut c_void) -> i32}](move _10) -> bb8 (unwind: bb24);" ∧
+  ops ffi_register_c_ops 7 = some "_10 = &ops.parse; bad = is_none<'36, unsafe extern \"C\" fn(*mut c_void, *const i8, *mut *mut c_void) -> i32>[{built_in impl Sized for unsafe extern \"C\" fn(*mut c_void, *const i8, *mut *mut c_void) -> i32}](move _10) -> bb8 (unwind: bb19);" ∧
   ops ffi_register_c_ops 8 = some "goto bb9;" ∧
   ops ffi_register_c_ops 9 = some "_11 = copy bad; if move _11 -> bb13 else -> bb10;" ∧
-  ops ffi_register_c_ops 10 = some "_13 = &(*types) with_metadata(read types.metadata); _12 = core::slice::{[T]}::is_empty<'41, i32>[{built_in impl Sized for i32}](move _13) -> bb11 (unwind: bb24);" ∧
+  ops ffi_register_c_ops 10 = some "_13 = &(*types) with_metadata(read types.metadata); _12 = core::slice::{[T]}::is_empty<'40, i32>[{built_in impl Sized for i32}](move _13) -> bb11 (unwind: bb19);" ∧
   ops ffi_register_c_ops 11 = some "if move _12 -> bb12 else -> bb14;" ∧
   ops ffi_register_c_ops 12 = some "goto bb13;" ∧
   ops ffi_register_c_ops 13 = some "_0 = read INVALID; goto bb18;" ∧
-  ops ffi_register_c_ops 14 = some "_16 = &(*types) with_metadata(read types.metadata); _15 = core::slice::{[T]}::len<'45, i32>[{built_in impl Sized for i32}](move _16) -> bb15 (unwind: bb24);" ∧
-  ops ffi_register_c_ops 15 = some "_14 = move _15 > const 64usize; if move _14 -> bb16 else -> bb19;" ∧
-  ops ffi_register_c_ops 16 = some "_18 = read bpftime_runtime::sys::abi::ENOMEM == const -9223372036854775808i64; assert assert(move _18 == false) (overflow_neg) -> bb17 (unwind: bb24);" ∧
-  ops ffi_register_c_ops 17 = some "_17 = wrap.-(read bpftime_runtime::sys::abi::ENOMEM); _0 = cast<i32>(move _17); goto bb18;" ∧
+  ops ffi_register_c_ops 14 = some "_16 = &obj; _17 = &ops; _18 = &ctx; _19 = &(*types) with_metadata(read types.metadata); _15 = bpftime_runtime::ffi::register_c_ops::{closure} { _0: move _16, _1: move _17, _2: move _18, _3: move _19 }; _14 = with_attach_writer<i32, bpftime_runtime::ffi::register_c_ops::{closure}<'102, '103, '104, '105, '106>>[{built_in impl Sized for i32}, {built_in impl Sized for bpftime_runtime::ffi::register_c_ops::{closure}<'102, '103, '104, '105, '106>}, for<'_0_1> {impl FnOnce<(&'_5 mut AttachGuard,)> for bpftime_runtime::ffi::register_c_ops::{closure}<'_0, '_1, '_2, '_3, '_4>}<'102, '103, '104, '105, '106, '127>](move _15) -> bb15 (unwind: bb19);" ∧
+  ops ffi_register_c_ops 15 = some "_22 = read bpftime_runtime::sys::abi::EBUSY == const -9223372036854775808i64; assert assert(move _22 == false) (overflow_neg) -> bb16 (unwind: bb19);" ∧
+  ops ffi_register_c_ops 16 = some "_21 = wrap.-(read bpftime_runtime::sys::abi::EBUSY); _20 = cast<i32>(move _21); _0 = core::option::{Option<T>[TraitClause0]}::unwrap_or<i32>[{built_in impl Sized for i32}, {built_in impl Destruct for i32}](move _14, move _20) -> bb17 (unwind: bb19);" ∧
+  ops ffi_register_c_ops 17 = some "goto bb18;" ∧
   Requires ffi_attach 0 11 "Indirect" 1 "ffi::link_fits" ∧
   Requires ffi_attach 0 11 "Indirect" 3 "ffi::live" ∧
   Requires ffi_attach 0 11 "Indirect" 8 "core::option::ok_or" ∧
@@ -1356,7 +1346,7 @@ def DispatchOrder : Prop :=
   Excludes ffi_attach_dispatch 2 13 "attach::owner::run_link" ∧
   Excludes ffi_attach_dispatch 8 9 "core::ptr::mut_ptr::cast" ∧
   Excludes ffi_attach_dispatch 9 8 "core::ptr::dangling_mut" ∧
-  ops ffi_attach_dispatch 0 = some "_7 = copy out_4; _6 = core::ptr::mut_ptr::{*mut T}::as_mut<'25, u64>(move _7) -> bb1 (unwind: bb21);" ∧
+  ops ffi_attach_dispatch 0 = some "_7 = copy out_4; _6 = core::ptr::mut_ptr::{*mut T}::as_mut<'22, u64>(move _7) -> bb1 (unwind: bb21);" ∧
   ops ffi_attach_dispatch 1 = some "_8 = @discriminant(_6); switch move _8 -> 0isize: bb2, 1isize: bb3, otherwise: bb20;" ∧
   ops ffi_attach_dispatch 2 = some "_0 = read INVALID; goto bb18;" ∧
   ops ffi_attach_dispatch 3 = some "v = move (_6 as variant Option::Some)._0; out_5 = move v; _14 = copy mem; _13 = core::ptr::mut_ptr::{*mut T}::is_null<c_void>(move _14) -> bb4 (unwind: bb21);" ∧
@@ -1366,9 +1356,9 @@ def DispatchOrder : Prop :=
   ops ffi_attach_dispatch 7 = some "cnt = move _16._0; _19 = copy cnt; _18 = move _19 == const 0usize; if move _18 -> bb8 else -> bb9;" ∧
   ops ffi_attach_dispatch 8 = some "ptr = dangling_mut<u8>[{built_in impl Sized for u8}]() -> bb11 (unwind: bb21);" ∧
   ops ffi_attach_dispatch 9 = some "_20 = copy mem; ptr = core::ptr::mut_ptr::{*mut T}::cast<c_void, u8>[{built_in impl Sized for u8}](move _20) -> bb10 (unwind: bb21);" ∧
-  ops ffi_attach_dispatch 14 = some "_42 = copy res; _44 = &uniq (*out_5); _43 = impl_Attach_for_CAttach::attach::dispatch::{closure} { _0: move _44 }; _41 = core::result::{Result<T, E>[TraitClause0, TraitClause1]}::map<u64, i32, (), impl_Attach_for_CAttach::attach::dispatch::{closure}<'55>>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for ()}, {built_in impl Sized for impl_Attach_for_CAttach::attach::dispatch::{closure}<'55>}, {impl FnOnce<(u64,)> for impl_Attach_for_CAttach::attach::dispatch::{closure}<'_0>}<'55>, {built_in impl Destruct for impl_Attach_for_CAttach::attach::dispatch::{closure}<'55>}](move _42, move _43) -> bb15 (unwind: bb21);" ∧
-  ops ffi_attach_dispatch 15 = some "_40 = err<(), i32>[{built_in impl Sized for ()}, {built_in impl Sized for i32}, {built_in impl Destruct for ()}, {built_in impl Destruct for i32}](move _41) -> bb16 (unwind: bb21);" ∧
-  ops ffi_attach_dispatch 16 = some "_0 = core::option::{Option<T>[TraitClause0]}::unwrap_or<i32>[{built_in impl Sized for i32}, {built_in impl Destruct for i32}](move _40, const 0i32) -> bb17 (unwind: bb21);" ∧
+  ops ffi_attach_dispatch 14 = some "_39 = copy res; _41 = &uniq (*out_5); _40 = impl_Attach_for_CAttach::attach::dispatch::{closure} { _0: move _41 }; _38 = core::result::{Result<T, E>[TraitClause0, TraitClause1]}::map<u64, i32, (), impl_Attach_for_CAttach::attach::dispatch::{closure}<'50>>[{built_in impl Sized for u64}, {built_in impl Sized for i32}, {built_in impl Sized for ()}, {built_in impl Sized for impl_Attach_for_CAttach::attach::dispatch::{closure}<'50>}, {impl FnOnce<(u64,)> for impl_Attach_for_CAttach::attach::dispatch::{closure}<'_0>}<'50>, {built_in impl Destruct for impl_Attach_for_CAttach::attach::dispatch::{closure}<'50>}](move _39, move _40) -> bb15 (unwind: bb21);" ∧
+  ops ffi_attach_dispatch 15 = some "_37 = err<(), i32>[{built_in impl Sized for ()}, {built_in impl Sized for i32}, {built_in impl Destruct for ()}, {built_in impl Destruct for i32}](move _38) -> bb16 (unwind: bb21);" ∧
+  ops ffi_attach_dispatch 16 = some "_0 = core::option::{Option<T>[TraitClause0]}::unwrap_or<i32>[{built_in impl Sized for i32}, {built_in impl Destruct for i32}](move _37, const 0i32) -> bb17 (unwind: bb21);" ∧
   ops ffi_attach_dispatch_call_once 0 = some "val = noretag move tupled_args._0; _4 = copy val; (*_1._0) = move _4; _0 = (); return;" ∧
   Requires shm_handler_manager_handler_fields 0 1 "core::option::map" 0 "shm::handler_manager::get" ∧
   Requires map_dispatch_with_slab 0 3 "shm::segment::entry" 0 "shm::segment::mapped" ∧
@@ -1396,10 +1386,11 @@ def DispatchOrder : Prop :=
   ops ffi_bpftime_get_array_map_raw_data_Closure_call_once 0 = some "_3 = &(*_1._0); _0 = bpftime_runtime::shm::segment::{View<'a, Slab>[{built_in impl Sized for Slab}]}::data<'13, '17>(move _3) -> bb1 (unwind: bb2);"
 
 theorem dispatchOrder : DispatchOrder :=
-  ⟨requires_of_cut [0] [1] (by decide +kernel),
-   requires_of_cut [0, 1, 8] [1] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 6, 7, 8] [1, 3] (by decide +kernel),
-   excludes_walk [2, 6] (by decide +kernel),
+  ⟨requires_of_cut [0] [1, 3] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 6, 10, 11, 12] [1, 3] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 10, 11, 12] [1, 3, 7] (by decide +kernel),
+   excludes_walk [2, 6, 10] (by decide +kernel),
+   excludes_walk [4, 5, 6, 10, 12] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0] [] (by decide +kernel),
    rfl, rfl,
@@ -1407,12 +1398,12 @@ theorem dispatchOrder : DispatchOrder :=
    requires_of_cut [0, 1, 2, 4, 5, 6] [1, 2] (by decide +kernel),
    excludes_walk [4, 5, 6] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl,
-   requires_of_cut [0] [1, 2, 6, 9, 10, 11, 14, 15] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 24] [1, 2, 6, 9, 10, 11, 14, 15] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 18, 23, 24] [1, 2, 6, 9, 10, 11, 14, 15] (by decide +kernel),
-   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 18, 23, 24] [1, 2, 6, 9, 10, 11, 14, 15] (by decide +kernel),
-   excludes_walk [13, 18, 23] (by decide +kernel),
-   excludes_walk [16, 17, 18, 23, 24] (by decide +kernel),
+   requires_of_cut [0] [1, 2, 6, 9, 10, 11] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 19] [1, 2, 6, 9, 10, 11] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 18, 19] [1, 2, 6, 9, 10, 11] (by decide +kernel),
+   requires_of_cut [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 18, 19] [1, 2, 6, 9, 10, 11] (by decide +kernel),
+   excludes_walk [13, 18] (by decide +kernel),
+   excludes_walk [16, 17, 18, 19] (by decide +kernel),
    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
    requires_of_cut [0, 1, 23, 24, 25, 26] [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] (by decide +kernel),
    requires_of_cut [0, 1, 2, 3, 21, 22, 23, 24, 25, 26] [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] (by decide +kernel),

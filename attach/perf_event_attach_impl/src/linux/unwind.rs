@@ -79,7 +79,7 @@ impl Tls {
         let now = clock(1);
         return_if!(self.1.iter().any(|row| row.0 == pid && now < row.1), 0);
         let scanned = (|| {
-            let reader = |who| move |addr, dst: &mut [u8]| os::copy(who, addr, dst);
+            let reader = |who| move |addr, dst: &mut [u8]| linux::vm_read(who, addr, dst);
             let delta = tid_delta(X86, sys::tp(), sys::tid(), &reader(sys::pid()))?;
             let (mut tids, file) = (Table::EMPTY, proc_file(pid, 0, c"maps")?);
             ids(pid, |tid| tids.push(tid).is_some());

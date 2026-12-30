@@ -196,7 +196,7 @@ fn tool_cmd(bin: &str, args: &[impl AsRef<OsStr>]) -> Result<i32> {
                 return Ok(0);
             };
             open_shm(false)?;
-            let up = |pid| ffi::kill_pid(pid, 0) == 0 || host_errno() != 3;
+            let up = |pid| !sys::dead(pid);
             let busy = with_pid_slots(true, |slots| live_pids(slots).any(up)).unwrap_or(false);
             ensure!(!busy, "loader running");
             ensure!(is_program(fd), "{fd} is not a program id");

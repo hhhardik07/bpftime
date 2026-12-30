@@ -14,14 +14,7 @@ const X86: bool = cfg!(target_arch = "x86_64");
 
 fn native() -> u64 {
     #[cfg(target_os = "macos")]
-    let tid = {
-        extern "C" {
-            fn pthread_threadid_np(t: usize, id: *mut u64) -> i32;
-        }
-        let mut id = 0;
-        assert_eq!(unsafe { pthread_threadid_np(0, &mut id) }, 0);
-        id as u32
-    };
+    let tid = crate::sys::os::tid();
     #[cfg(target_os = "linux")]
     let tid = crate::sys::os::tid();
     (getpid() as u64) << 32 | tid as u64

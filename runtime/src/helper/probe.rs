@@ -39,13 +39,11 @@ pub unsafe fn probe_read_task(pid: i32, dst: usize, src: usize, len: usize) -> i
     return_if!(unsafe { probe_copy(pid, dst, src, len, false) } == 0, 0);
     unsafe { clear_fault(dst, len, true) }
 }
-
 // Unchecked transfers require live spans and may overlap.
 unsafe fn transfer(pid: i32, dst: usize, src: usize, n: usize, chk: bool, wr: bool) -> i64 {
     return_if!(chk || pid != 0, unsafe { probe_copy(pid, dst, src, n, wr) });
     (unsafe { copy(src as Key, dst as Data, n) }, 0).1
 }
-
 // A failed read may also mean the destination is inaccessible.
 unsafe fn clear_fault(dst: usize, size: usize, chk: bool) -> i64 {
     let (zero, cap) = (ZERO_STACK.as_ptr() as usize, sys::task::SIZE);
@@ -53,7 +51,6 @@ unsafe fn clear_fault(dst: usize, size: usize, chk: bool) -> i64 {
     (0..size).step_by(cap).all(put);
     -EFAULT
 }
-
 // Copy an unchecked local NUL-terminated prefix into a verified BPF buffer.
 unsafe fn copy_str(dst: Data, src: Key, cap: usize) -> i64 {
     let iter = unsafe { words::<u8>(src, cap) };
@@ -61,7 +58,6 @@ unsafe fn copy_str(dst: Data, src: Key, cap: usize) -> i64 {
     unsafe { copy_padded(dst, len + 1, src, len) };
     len as i64 + 1
 }
-
 // Zero-fill any unused output, including the terminator of a command name.
 pub(super) unsafe fn copy_padded(dst: Data, size: usize, src: Key, len: usize) {
     (len != 0 && !core::ptr::eq(src, dst)).then(|| unsafe { copy(src, dst, len) });

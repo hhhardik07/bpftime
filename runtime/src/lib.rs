@@ -177,16 +177,17 @@ pub use shm::{
 #[cfg(target_os = "linux")]
 pub use sys::linux;
 pub use sys::lock::{init_once, lock, try_with, wait_while, wake, Bss};
+pub use sys::os::env;
 pub use sys::platform::{bpftime_possible_cpus, tls as execution_tls};
 pub use sys::task::{
-    bpftime_callback_state, set_override, suppress_callbacks, thread_state, with_callback,
-    with_callback_context, with_override, Callbacks, PerfSample, ThreadState, ZERO_STACK,
+    bpftime_callback_state, set_override, suppress_callbacks, swap_signal_depth, thread_state,
+    with_callback, with_callback_context, with_override, Callbacks, PerfSample, ThreadState,
+    ZERO_STACK,
 };
 pub use sys::{errno_slot, host_errno, process_attach_callbacks_suppressed};
 
 use core::ffi::{c_char, c_void, CStr};
 use core::ptr::null_mut;
-use core::sync::atomic::Ordering::Release;
 use shm::hash::BloomFilter;
 #[cfg(test)]
 use shm::perf::PerfRing;
@@ -207,38 +208,9 @@ pub fn device_program(n: &[u8], cuda: bool, rocm: bool) -> (bool, bool) {
 }
 pub const INVALID: i32 = -sys::EINVAL as i32;
 const MISSING: i32 = -sys::ENOENT as i32;
-// Consume each value before the next getenv. As in C, callers must keep
-// the environment stable during startup/reload.
-#[allow(unsafe_code)]
-pub fn env<T>(key: &CStr, read: impl FnOnce(Option<&[u8]>) -> T) -> T {
-    let p = unsafe { sys::os::getenv(key.as_ptr()) };
-    read((!p.is_null()).then(|| unsafe { CStr::from_ptr(p).to_bytes() }))
-}
-#[allow(unsafe_code)]
-pub(crate) unsafe fn name_bytes<'a>(p: Name) -> &'a [u8] {
-    return_if!(p.is_null(), &[]);
-    unsafe { CStr::from_ptr(p) }.to_bytes()
-}
-#[allow(unsafe_code)]
-#[cfg(not(test))]
-#[used]
-#[cfg_attr(target_os = "linux", link_section = ".init_array.00101")]
-#[cfg_attr(target_os = "macos", link_section = "__DATA,__mod_init_func")]
-static START: extern "C" fn() = startup;
-#[allow(unsafe_code)]
-extern "C" fn startup() {
-    extern "C" {
-        fn pthread_atfork(_: extern "C" fn(), _: extern "C" fn(), _: extern "C" fn()) -> i32;
-    }
-    #[cfg(target_os = "linux")]
-    for (slot, addr) in sys::os::VDSO.iter().zip(elf::vdso()) {
-        slot.store(addr, Release);
-    }
-    unsafe { defaults(false) };
-    let rc = unsafe { pthread_atfork(before_fork, parent_fork, after_fork) };
-    PROCESS.fork_ready.store(rc == 0, Release);
-}
 
+#[cfg(test)]
+use shm::session::startup;
 #[cfg(test)]
 #[path = "tests/runtime.rs"]
 pub(crate) mod tests;

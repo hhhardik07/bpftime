@@ -3,15 +3,11 @@
 //! BPF program loading, verifier/AOT policy, test execution, and raw-tracepoint/link dispatch.
 //! Callers pass copied attributes from a validated `Call` frame.
 use super::*;
+use bpftime_runtime::sys::os::probe_read_cstr_into;
 use core::slice::from_raw_parts;
 
 const SRC_SHIFT: u8 = if cfg!(target_endian = "little") { 4 } else { 0 };
 
-unsafe extern "C" {
-    fn regcomp(re: &mut [u64; 32], pattern: Name, flags: i32) -> i32;
-    fn regexec(re: &mut [u64; 32], text: Name, cnt: usize, mat: &mut [i32; 2], flags: i32) -> i32;
-    fn regfree(re: &mut [u64; 32]);
-}
 // Optional providers live beside the preload library. Resolve them only when
 // a request actually needs a compiler or a verifier.
 #[cfg(any(feature = "llvm-aot", feature = "verifier"))]
@@ -24,7 +20,7 @@ fn provider(name: &CStr) -> Ptr {
     let mut handle = MODULE.load(Acquire);
     if handle.is_null() {
         let so = c"$ORIGIN/libbpftime-syscall-backends.so";
-        let module = some_or_return!(unsafe { DlHandle::open(so, 2) }, null_mut());
+        let module = some_or_return!(unsafe { DlHandle::open(so, abi::RTLD_NOW) }, null_mut());
         let swap = MODULE.compare_exchange(null_mut(), module.as_raw(), AcqRel, Acquire);
         handle = swap.map_or_else(|old| old, |_| core::mem::ManuallyDrop::new(module).as_raw());
     }
@@ -46,7 +42,7 @@ fn verify_program(kind: i32, code: &[u8]) -> Result<(), i32> {
         let hit = on.then(|| helper_entries(grp).get(idx)).flatten();
         let ent = some_or_return!(hit, core::ptr::null());
         let _ = out.map(|slot| slot.write(ent.id as i32));
-        ent.name
+        ent.name.as_ptr()
     }
     extern "C" fn map(fd: i32, out: Option<&mut MaybeUninit<[u32; 4]>>) -> bool {
         let at = some_or_return!(handler_fields(fd, 1, |ent| ent.attr), false);
@@ -58,7 +54,8 @@ fn verify_program(kind: i32, code: &[u8]) -> Result<(), i32> {
         log_output::message(lvl, unsafe { from_raw_parts(ptr, len) });
     }
     let sym = provider(c"bpftime_verify_program");
-    let Some(vf) = (unsafe { symbol!(sym, (*const u64, usize, Name, Hf, Mf, Rf) -> bool) }) else {
+    let vf = unsafe { symbol!(sym, (*const u64, usize, Name, Hf, Mf, Rf) -> bool) };
+    let Some(vf) = vf else {
         log_output::message(4, b"Verifier unavailable");
         return Err(-ENOSYS);
     };
@@ -72,13 +69,7 @@ fn matches_not_load(name: &CStr) -> bool {
     let mut buf = [0u8; 4096];
     let ok = env(c"BPFTIME_NOT_LOAD_PATTERN", |val| join(&mut buf, &[val?]));
     let pat = some_or_return!(ok.and_then(|_| cstr(&buf)), false);
-    return_if!(pat.is_empty(), false);
-    let (mut storage, mut mat) = ([0u64; 32], [0; 2]);
-    let rc = unsafe { regcomp(&mut storage, pat.as_ptr(), 1) };
-    return_if!(rc != 0, false);
-    let rc = unsafe { regexec(&mut storage, name.as_ptr(), 1, &mut mat, 0) };
-    unsafe { regfree(&mut storage) };
-    rc == 0 && mat == [0, name.count_bytes() as i32]
+    !pat.is_empty() && sys::regex_full_match(pat, name)
 }
 // Compile through the optional LLVM AOT provider when enabled, or publish directly.
 fn store_prog(fd: i32, code: &[u8], name: &CStr, ty: i32) -> i32 {
@@ -221,7 +212,9 @@ pub(in crate::context) fn attach(fd: i32) -> i32 {
     fd
 }
 pub(super) fn raw_trace(trace: &RawTrace, host: impl FnOnce() -> i32) -> i32 {
-    let name = (trace.name != 0).then(|| unsafe { CStr::from_ptr(trace.name as _) });
+    return_if!(trace.name == 0, host());
+    let mut buf = [0u8; 16];
+    let name = or_return!(probe_read_cstr_into(trace.name as usize, &mut buf));
     return_if!(name != Some(c"sys_enter"), host());
     let ty = handler_fields(trace.prog, 3, |ent| ent.ty);
     return_if!(ty != Some(RAW_TP), -EINVAL);
@@ -261,13 +254,8 @@ pub(super) fn link_attach(cmd: i32, link: &mut Link, kern: bool, fwd: impl FnOnc
         return_if!(rc != -ENOSYS, rc);
     }
     // The runtime validates both fds and reads the perf cookie.
-    attach(create_link(
-        -1,
-        link.prog,
-        link.target,
-        link.kind as u32,
-        link.cookie,
-    ))
+    let (prog, target, kind) = (link.prog, link.target, link.kind as u32);
+    attach(create_link(-1, prog, target, kind, link.cookie))
 }
 #[cfg(all(test, native_tests))]
 use {core::mem::zeroed, hooks::close};

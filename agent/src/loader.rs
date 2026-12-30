@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #![allow(unsafe_code)]
 use super::*;
+use bpftime_attach_common::raw::dlsym;
 pub(super) use bpftime_runtime::sys::os::getpid;
 #[cfg(target_os = "linux")]
 use bpftime_syscall_trace::{bpftime_trace_register, install_syscall_hook, syscall_ffi::Hook};
@@ -20,9 +21,8 @@ unsafe extern "C" {
     pub(super) safe fn pthread_setcancelstate(mode: i32, previous: &mut i32) -> i32;
     safe fn usleep(us: u32) -> i32;
 }
+#[cfg(any(feature = "rocm", target_os = "linux"))]
 extern "C" {
-    fn setenv(key: NonNull<u8>, value: NonNull<u8>, overwrite: i32) -> i32;
-    fn dlsym(handle: Addr, symbol: Str) -> Addr;
     #[cfg(feature = "rocm")]
     fn bpftime_rocm_register(ctx: Addr) -> i32;
     #[cfg(all(feature = "rocm", not(test)))]
@@ -37,7 +37,7 @@ fn sym(next: bool, name: &CStr) -> Sym {
 }
 
 fn skip_agent(argv: Option<&CStr>) -> bool {
-    let cfg = unsafe { &*agent_config() };
+    let cfg = boot_config();
     return_if!(cfg.invalid_process_filter, true);
     return_if!(cfg.allow_process[0] == 0 && cfg.deny_process[0] == 0, false);
     let [allow, deny] = [&cfg.allow_process, &cfg.deny_process].map(|arr| arr.map(|ch| ch as u8));
@@ -136,7 +136,7 @@ fn update_session(data: Option<&[u8]>, retry: bool) -> i32 {
             let rc = detach(CTX.load(Acquire));
             // Restore default Yama ptrace_scope after explicit detach.
             #[cfg(target_os = "linux")]
-            (rc == 0).then(|| unsafe { sys!(SYS_PRCTL, 0x5961_6d61, 0usize) });
+            (rc == 0).then(|| linux::set_ptracer(0));
             rc
         });
         let done = !retry || rc != BUSY || data.is_some() && retries.next().is_none();
@@ -188,8 +188,7 @@ fn initialize(ctx: Addr, args: &[u8]) -> bool {
     notify_backends(None, true);
     // Only mutate process environment during single-threaded preload startup.
     if !bpftime_agent_injected.load(Acquire) {
-        let cstr = |txt: &CStr| NonNull::from(txt.to_bytes_with_nul()).cast();
-        unsafe { setenv(cstr(c"BPFTIME_USED"), cstr(c"1"), 0) };
+        unsafe { sys::os::setenv(c"BPFTIME_USED".as_ptr(), c"1".as_ptr(), 0) };
     }
     true
 }
@@ -233,9 +232,7 @@ fn forward(data: Option<&CStr>) -> bool {
 
 fn dispatch_control(data: Option<&CStr>, is_main: bool) -> bool {
     if data == Some(c"detach") {
-        if !is_main || !forward(data) {
-            update_session(None, true);
-        }
+        (!is_main || !forward(data)).then(|| update_session(None, true));
         return false;
     }
     bpftime_agent_injected.store(true, Release);
@@ -285,7 +282,7 @@ extern "C" fn start_preload() {
     // The Darwin initializer can run before the runtime snapshots the environment.
     #[cfg(target_os = "macos")]
     {
-        bootstrap(unsafe { &mut *agent_config().cast_mut() });
+        unsafe { reload_bootstrap() };
         return_if!(skip_agent(None) || with_shm_name(shm_status) != 0);
     }
     bpftime_agent_injected.store(false, Release);

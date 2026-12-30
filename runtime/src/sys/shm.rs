@@ -3,8 +3,20 @@
 
 use super::{abi::*, lock::Bss, ShmSlice};
 use core::cell::UnsafeCell;
+use core::marker::PhantomData;
 use core::sync::atomic::{Ordering::*, *};
 use core::{ffi::CStr, mem::MaybeUninit, ops::Range, ptr, ptr::NonNull, slice::from_raw_parts};
+
+/// # Safety
+/// Every bit pattern is valid, the value has no `Drop` glue, and shared access
+/// is limited to immutable geometry or atomic/synchronized words.
+pub(crate) unsafe trait ShmPod: Sync {}
+// SAFETY: atomic primitives accept every bit pattern, have no `Drop` glue,
+// and expose only atomic interior access.
+unsafe impl ShmPod for AtomicI32 {}
+unsafe impl ShmPod for AtomicU8 {}
+unsafe impl ShmPod for AtomicU32 {}
+unsafe impl ShmPod for AtomicU64 {}
 
 /// Check a typed range before doing pointer arithmetic. The caller owns
 /// initialization, publication and the lifetime of the resulting borrow.
@@ -24,10 +36,17 @@ impl<'a, T> View<'a, T> {
         let hdr = span::<T>(base, bytes, off, size_of::<T>())?;
         Some(Self(unsafe { hdr.as_ref() }, hdr.cast(), bytes - off))
     }
+    /// Share a checked, aligned span whose every bit pattern is valid.
+    #[inline(always)]
+    pub(crate) fn slice<U: ShmPod>(&self, off: usize, len: usize) -> Option<&'a [U]> {
+        // SAFETY: `U: ShmPod` certifies initialization by any bit pattern and
+        // race-free shared access; `raw_slice` performs all extent checks.
+        unsafe { self.raw_slice(off, len) }
+    }
     /// The caller guarantees that an in-bounds range contains initialized
     /// elements that may be shared for the view's lifetime.
     #[inline(always)]
-    pub(crate) unsafe fn slice<U>(&self, off: usize, len: usize) -> Option<&'a [U]> {
+    pub(crate) unsafe fn raw_slice<U>(&self, off: usize, len: usize) -> Option<&'a [U]> {
         let bytes = (off >= size_of::<T>()).then(|| len.checked_mul(size_of::<U>()))??;
         // An empty trailing array still requires U alignment but occupies no bytes.
         let ptr = span::<[U; 0]>(self.1, self.2, off, bytes)?.cast::<U>();
@@ -91,20 +110,20 @@ impl<H: 'static, S: 'static, Q: 'static> LiveSlot<H, S, Q> {
 }
 pub(crate) struct Region<H: 'static, S: 'static, Q: 'static> {
     region: Mapping,
-    header: &'static H,
-    slots: &'static [UnsafeCell<S>],
-    pub queue: Option<View<'static, Q>>,
-    pub table: &'static [AtomicU64],
+    count: usize,
+    queue_off: usize,
     pub created: bool,
     pub arena: Range<usize>,
+    _types: PhantomData<(H, S, Q)>,
 }
-impl<H: 'static, S: 'static, Q: 'static> core::ops::Deref for Region<H, S, Q> {
+impl<H: ShmPod + 'static, S: 'static, Q: 'static> core::ops::Deref for Region<H, S, Q> {
     type Target = H;
     fn deref(&self) -> &H {
-        self.header
+        // SAFETY: `Region::new` validated `H: ShmPod`, alignment, and extent.
+        unsafe { self.region.ptr.cast::<H>().as_ref() }
     }
 }
-impl<H: 'static, S: 'static, Q: 'static> Region<H, S, Q> {
+impl<H: ShmPod + 'static, S: 'static, Q: 'static> Region<H, S, Q> {
     /// Relative payloads cannot wrap into the fixed header or slot table.
     #[inline(always)]
     pub(crate) fn payload<T>(&self, off: usize, len: usize) -> Option<NonNull<T>> {
@@ -116,16 +135,31 @@ impl<H: 'static, S: 'static, Q: 'static> Region<H, S, Q> {
         self.region.ptr.as_ptr().wrapping_add(off)
     }
     #[inline(always)]
-    pub(crate) fn slot(&self, fd: i32) -> Option<&'static UnsafeCell<S>> {
-        self.slots.get(fd as usize)
+    pub(crate) fn table(&self) -> &[AtomicU64] {
+        // SAFETY: `Region::new` verified `table` lies after `H` within `self.region`.
+        let ptr = self.region.ptr.as_ptr().cast::<H>().wrapping_add(1).cast();
+        unsafe { from_raw_parts(ptr, self.count) }
+    }
+    #[inline(always)]
+    pub(crate) fn slot(&self, fd: i32) -> Option<&UnsafeCell<MaybeUninit<S>>> {
+        let end: *const UnsafeCell<MaybeUninit<S>> = self.offset(self.arena.start).cast();
+        // SAFETY: `Region::new` verified `count` aligned slots precede `arena.start`.
+        let ptr = end.wrapping_sub(self.count);
+        unsafe { from_raw_parts(ptr, self.count) }.get(fd as usize)
+    }
+    #[inline(always)]
+    pub(crate) fn queue(&self) -> Option<View<'_, Q>> {
+        let off = (self.queue_off != 0).then_some(self.queue_off)?;
+        // SAFETY: `attach_queue` validated `off` against the region and queue predicate.
+        unsafe { View::from_region(self.region.ptr, self.region.len, off) }
     }
     // Only aligned words in the arena, never the header or handler table.
     pub(crate) fn word(&self, off: usize) -> Option<&AtomicU64> {
         return_if!(off < self.arena.start, None);
         Some(unsafe { span::<AtomicU64>(self.region.ptr, self.region.len, off, 8)?.as_ref() })
     }
-    pub(crate) fn arena_slice(&self, off: usize, len: usize) -> Option<ShmSlice<'static>> {
-        return_if!(off < self.arena.start, None);
+    pub(crate) fn arena_slice(&self, off: usize, len: usize) -> Option<ShmSlice<'_>> {
+        return_if!(off < self.arena.start + 16, None);
         let ptr = span::<u8>(self.region.ptr, self.region.len, off, len)?;
         Some(unsafe { ShmSlice::new(ptr.as_ptr(), len) })
     }
@@ -137,37 +171,40 @@ impl<H: 'static, S: 'static, Q: 'static> Region<H, S, Q> {
     }
     /// Attach and validate an optional queue view inside the mapped arena.
     /// # Safety: when `off != 0`, arena bytes at `off` hold an initialized shared `Q`.
-    pub(crate) unsafe fn attach_queue(&mut self, off: usize, ok: fn(&View<Q>) -> bool) -> bool {
+    pub(crate) unsafe fn attach_queue(&mut self, off: usize, ok: fn(&View<'_, Q>) -> bool) -> bool {
         return_if!(off == 0, true);
         let ptr = some_or_return!(self.payload::<Q>(off, size_of::<Q>()), false);
-        self.queue = unsafe { View::from_region(ptr.cast(), self.region.len - off, 0) }.filter(ok);
-        self.queue.is_some()
+        let valid = unsafe { View::from_region(ptr.cast(), self.region.len - off, 0) }
+            .is_some_and(|view| ok(&view));
+        valid.then(|| self.queue_off = off).is_some()
     }
     /// Initialize a private typed queue header and trailing slots in an arena allocation.
     /// # Safety: caller exclusively owns zeroed span at `at`, and `Q`/`U` are zero-valid.
     pub(crate) unsafe fn init_queue<U>(&mut self, at: usize, cnt: usize) -> Option<(&mut Q, &[U])> {
-        let need = size_of::<Q>().saturating_add(cnt.saturating_mul(size_of::<U>()));
+        let need = size_of::<Q>().checked_add(cnt.checked_mul(size_of::<U>())?)?;
         let mut ptr = self.payload::<Q>(at, need)?;
         let tail = ptr.as_ptr().wrapping_add(1).cast();
         Some(unsafe { (ptr.as_mut(), from_raw_parts(tail, cnt)) })
     }
-    /// Build a typed region over an open, bounds-checked mapping.
-    /// # Safety: `(count, first)` fit in `region.len` with valid aligned `H`/`AtomicU64`/`S`.
-    pub(crate) unsafe fn new(region: Mapping, created: bool, count: usize, first: usize) -> Self {
-        let base = region.ptr.as_ptr();
-        let raw = base.cast::<H>();
-        let end = base.wrapping_add(first).cast::<UnsafeCell<S>>();
-        let (header, table) = unsafe { (&*raw, from_raw_parts(raw.add(1).cast(), count)) };
-        let slots = unsafe { from_raw_parts(end.sub(count), count) };
-        Self {
-            arena: first..region.len,
+    /// Build a bounds- and alignment-checked typed region over an open mapping.
+    pub(crate) fn new(region: Mapping, created: bool, count: usize, first: usize) -> Option<Self> {
+        let row = size_of::<AtomicU64>() + size_of::<S>();
+        let need = size_of::<H>().checked_add(count.checked_mul(row)?)?;
+        let base = region.ptr.as_ptr() as usize;
+        let aligned = |off, width| base.wrapping_add(off).is_multiple_of(width);
+        let ok = aligned(0, align_of::<H>())
+            && aligned(size_of::<H>(), align_of::<AtomicU64>())
+            && aligned(first, align_of::<S>());
+        return_if!(!ok || first != need || first > region.len, None);
+        let (arena, queue_off, _types) = (first..region.len, 0, PhantomData);
+        Some(Self {
             region,
-            header,
-            slots,
-            queue: None,
-            table,
+            count,
+            queue_off,
             created,
-        }
+            arena,
+            _types,
+        })
     }
 }
 pub(crate) fn or_unlink<T>(path: &CStr, created: bool, res: Option<T>) -> Result<T, i32> {
@@ -194,8 +231,8 @@ pub(crate) fn open(path: &CStr, mode: i32, cap: usize, min: usize) -> Result<(Ma
 #[cfg(target_os = "linux")]
 pub use super::linux::{close, munmap, unlink};
 #[cfg(target_os = "macos")]
+#[allow(suspicious_runtime_symbol_definitions)]
 unsafe extern "C" {
-    safe fn kill(pid: i32, sig: i32) -> i32;
     fn fcntl(fd: i32, cmd: i32, ...) -> i32;
     fn shm_open(path: *const u8, flags: i32, ...) -> i32;
     fn shm_unlink(path: *const u8) -> i32;
@@ -217,10 +254,10 @@ pub(crate) struct Mapping {
     pub(crate) identity: (u64, u64),
 }
 impl Mapping {
-    /// View the mapped header as `&H`; openers may already read `magic`.
-    /// # Safety: `H` is zero-valid on creation and fits within `self.len`.
-    pub(crate) unsafe fn header<H>(&self) -> &H {
-        unsafe { self.ptr.cast::<H>().as_ref() }
+    /// View the mapped header as `&H` after checking size and alignment.
+    pub(crate) fn header<H: ShmPod>(&self) -> Option<&H> {
+        let ptr = span::<H>(self.ptr, self.len, 0, size_of::<H>())?;
+        Some(unsafe { ptr.as_ref() })
     }
 }
 impl Drop for Mapping {
@@ -279,7 +316,7 @@ pub fn dead(pid: i32) -> bool {
 }
 #[cfg(target_os = "macos")]
 pub fn dead(pid: i32) -> bool {
-    kill(pid, 0) < 0 && super::host_errno() == ESRCH
+    super::os::kill(pid, 0) < 0 && super::host_errno() == ESRCH
 }
 #[cfg(target_os = "macos")]
 pub fn segment(path: &CStr, create: bool, ro: bool) -> i32 {
@@ -320,11 +357,11 @@ fn reject_unsized_shm_before_mapping() -> Result<(), i32> {
         let Mapping { ptr, len, .. } = mapping;
         assert!(len >= 4096);
         let view = View::<u64>::from_region(ptr, len, len - 24).ok_or(BAD_SIZE)?;
-        assert!(view.slice::<u64>(8, 2).is_some());
+        assert!(view.slice::<AtomicU64>(8, 2).is_some());
         for (off, count) in [(8, 3), (9, 1), (8, usize::MAX)] {
-            assert!(view.slice::<u64>(off, count).is_none());
+            assert!(view.slice::<AtomicU64>(off, count).is_none());
         }
-        assert!(view.slice::<u8>(usize::MAX, 0).is_none());
+        assert!(view.slice::<AtomicU8>(usize::MAX, 0).is_none());
         #[cfg(target_os = "linux")]
         {
             let high = crate::sys!(SYS_FCNTL, ro, F_DUPFD_CLOEXEC, 128) as i32;

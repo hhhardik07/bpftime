@@ -15,6 +15,10 @@ impl<'a> ShmSlice<'a> {
         Self(unsafe { core::slice::from_raw_parts(ptr.cast(), len) })
     }
     #[inline(always)]
+    pub fn from_mut(buf: &'a mut [u8]) -> Self {
+        Self(AtomicU8::from_mut_slice(buf))
+    }
+    #[inline(always)]
     pub fn ptr(self) -> *mut u8 {
         self.0.as_ptr().cast_mut().cast()
     }
@@ -121,19 +125,12 @@ fn load_bytes(src: &[AtomicU8], dst: &mut [u8]) {
     });
 }
 #[inline(always)]
-fn store_bytes(dst: &[AtomicU8], src: Option<&[u8]>) {
+pub fn store_bytes(dst: &[AtomicU8], src: Option<&[u8]>) {
     let len = src.map_or(dst.len(), |buf| dst.len().min(buf.len()));
     for_chunks!(idx, dst, len, |word, Bytes, Int| {
         let val = src.and_then(|buf| buf.get(idx..idx + size_of::<Bytes>())?.try_into().ok());
         word.store(val.map_or(0, Int::from_ne_bytes), Relaxed);
     });
-}
-#[cfg(test)]
-#[inline(always)]
-pub unsafe fn atomic_load_bytes(src: *const u8, dst: *mut u8, len: usize) {
-    return_if!(len == 0);
-    let shared = unsafe { ShmSlice::new(src, len).0 };
-    load_bytes(shared, unsafe { core::slice::from_raw_parts_mut(dst, len) });
 }
 // Compare big-endian prefix bits. Writers must use the same atomic widths.
 #[inline(always)]

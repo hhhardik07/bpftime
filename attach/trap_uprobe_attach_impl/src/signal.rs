@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 #![allow(unsafe_code)]
 use super::*;
-use bpftime_runtime::{bpftime_callback_state, tls, with_callback_context};
+use bpftime_runtime::{swap_signal_depth as swap_depth, tls, with_callback_context};
 use os::*;
 use state::{Slot, Tls};
 
@@ -51,12 +51,6 @@ core::arch::global_asm!(
 
 fn tls() -> &'static Tls {
     unsafe { &*tls!("trap_slot", Tls) }
-}
-
-fn swap_depth(next: Option<u32>) -> Option<u32> {
-    let st = unsafe { bpftime_callback_state().as_mut()? };
-    let val = next.unwrap_or_else(|| st.signal_depth.wrapping_add(1));
-    Some(core::mem::replace(&mut st.signal_depth, val))
 }
 
 fn with_depth(f: impl FnOnce(bool)) {

@@ -126,7 +126,7 @@ pub(super) fn backing(fd: i32) -> String {
 }
 pub(crate) fn reserved(fd: i32) {
     assert!(fd >= 3);
-    assert_eq!(io(Io::GetFd(fd)), 1);
+    assert_eq!(linux::fcntl(fd, abi::F_GETFD as usize, 0), 1);
     assert_eq!(backing(fd), "/dev/null");
     for f in fs::read_dir("/proc/self/fd").unwrap().flatten() {
         if let Ok(path) = fs::read_link(f.path()) {

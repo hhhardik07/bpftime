@@ -32,7 +32,7 @@ any certificates. Lake needs no network dependencies.
   The audit finds 23/23 emitted functions, including closure bodies, directly
   in theorem statements. All 46 named definitions, including constants,
   match helpers and dictionaries, are reachable from those statements.
-* **Control flow.** `flow.py` lowers all 2,343 local bodies (22,153 blocks)
+* **Control flow.** `flow.py` lowers all 2,447 local bodies (22,613 blocks)
   including closures, cleanup paths and initializers. Each successor set must
   match the targets in the printed terminator. The operation strings
   retain the disassembly apart from storage markers, fake reads,
@@ -42,13 +42,13 @@ any certificates. Lake needs no network dependencies.
   path and proves every walk to the target visits the guard first. A
   nonzero start selects a branch. `Excludes` checks the target event and
   rules out all walks from the selected start. The kernel checks the
-  regions without a trace-length cutoff. `RuntimeOrder.lean` has 243
-  ordering obligations, 98 exclusions and 519 operand equalities.
+  regions without a trace-length cutoff. `RuntimeOrder.lean` has 242
+  ordering obligations, 98 exclusions and 515 operand equalities.
   `Retry.lean` adds two ordering obligations and four operand equalities
   for owner death. `Exports.lean` checks 18 operand equalities, including
-  seven for link encoding. The totals are 245 ordering obligations,
-  98 exclusions and 541 operand equalities.
-* **Audit.** The build checks 5,863 declarations. It rejects axiom and
+  seven for link encoding. The totals are 244 ordering obligations,
+  98 exclusions and 537 operand equalities.
+* **Audit.** The build checks 6,034 declarations. It rejects axiom and
   opaque declarations in the imported proof modules and permits only
   `propext`, `Classical.choice` and `Quot.sound` as axiom dependencies.
   There are 64 named theorems in `Verification/` and five in `Flow.lean`.
@@ -126,7 +126,7 @@ Separate obligations cover hash slots, trie nodes and plan sizing.
 `prog::instruction_bytes` succeeds exactly when the address is nonzero,
 `count × 8` is below 2⁶³ and `address + count × 8` is below 2⁶⁴.
 `shm::handler_manager` checks the byte count against the handler length.
-Object views use `shm::segment::mapped` and the region payload check.
+Object views use `shm::segment::mapped` and `sys::shm::arena_slice` (which enforces the `arena.start + 16` payload floor and `sys::shm::span` bounds).
 `sys::shm::map` checks the base for null before constructing the mapping.
 `sys::shm::span` checks size and offset before pointer arithmetic and
 requires an aligned, non-null result.
@@ -141,7 +141,7 @@ Use positive capacity, slack within capacity, a reservation length below
 ordered, capacity-consistent snapshots. Flag zero otherwise uses
 wrapping subtraction.
 
-**C ABI.** The visibility flag covers 524 local definitions, including
+**C ABI.** The visibility flag covers 607 local definitions, including
 Rust APIs and seven mangled C-ABI callbacks outside `ffi.rs`. The
 extraction checks each explicitly named symbol for a C ABI and origin
 in `runtime/src/ffi.rs`. Visible functions there require an explicit
@@ -162,8 +162,8 @@ checks the program. Rejection certificates identify the assignment and
 unconditional jumps to return. Null and length checks cannot establish the
 validity of arbitrary non-null pointers. Callers supply readable strings,
 live and suitably aligned objects, writable outputs and valid slice extents.
-In particular registration constructs the type slice before enforcing the
-64-entry limit. No transitive panic-freedom claim is made for callees.
+In particular registration enforces the 64-entry limit before constructing
+the type slice. No transitive panic-freedom claim is made for callees.
 
 ## Trusted boundary
 

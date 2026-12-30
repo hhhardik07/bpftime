@@ -3,19 +3,19 @@
 //! kernel-map syscalls, dynamic loader, and inline-hook ABI bridges.
 //! Scalar/output-only calls are `safe` in `unsafe extern "C"`; handle/pointer
 //! calls stay private behind opaque typed Rust handles and `&Context` bridges.
-use crate::{device::Handle, mailbox::Mailbox, maps, Addr, OnDrop};
-use bpftime_attach_common::elf as host;
-use bpftime_attach_common::linux::{dlsym, getpagesize, DlHandle, MappedRegion};
+use crate::{device::Handle, mailbox::Mailbox, maps, Addr};
+use bpftime_attach_common::elf::{dl_iterate_phdr, dladdr, DlInfo, Module as ElfModule};
+use bpftime_attach_common::linux::{dlsym, getpagesize, DlHandle};
+use bpftime_runtime::linux::{MappedRegion, OwnedFd};
+use bpftime_runtime::sys::abi::*;
 use bpftime_runtime::{
-    config_ptr, log_emit, map_apply, map_lookup, register_map_backend, return_if, some_or_return,
-    state_mapping, sys, trace_printk, MapOp, MapResult, RuntimeConfig,
+    log_emit, register_map_backend, return_if, some_or_return, state_mapping, sys, trace_printk,
+    MapOp, MapResult,
 };
+use core::mem::DropGuard;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::mem::{size_of_val, transmute, transmute_copy};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-use std::ptr::{
-    with_exposed_provenance, with_exposed_provenance_mut, without_provenance_mut, NonNull,
-};
+use std::ptr::{with_exposed_provenance, with_exposed_provenance_mut, NonNull};
 use std::sync::{atomic::AtomicU8, Once, OnceLock};
 use std::{num::NonZeroUsize, slice::from_raw_parts};
 
@@ -23,14 +23,6 @@ type Sym = NonNull<c_char>;
 type Buf = NonNull<u8>;
 type Opt<T = c_void> = Option<NonNull<T>>;
 type EmitFn = unsafe extern "C" fn(Opt, Buf, usize);
-type GdrClose = unsafe extern "C" fn(usize) -> i32;
-type GdrUnpin = unsafe extern "C" fn(usize, usize) -> i32;
-type GdrPin = unsafe extern "C" fn(usize, u64, usize, u64, u32, &mut usize) -> i32;
-type GdrPinV2 = unsafe extern "C" fn(usize, u64, usize, u32, &mut usize) -> i32;
-type GdrMap = unsafe extern "C" fn(usize, usize, &mut usize, usize) -> i32;
-type GdrUnmap = unsafe extern "C" fn(usize, usize, usize, usize) -> i32;
-type GdrGetInfo = unsafe extern "C" fn(usize, usize, &mut [u64; 6]) -> i32;
-type GdrCopy = unsafe extern "C" fn(usize, Buf, usize, usize) -> i32;
 
 // SAFETY: scalar/output-only C functions that cannot dereference forged handles or caller buffers.
 unsafe extern "C" {
@@ -51,7 +43,6 @@ unsafe extern "C" {
     pub(crate) safe fn cudaHostAlloc(host: &mut usize, bytes: usize, flags: u32) -> i32;
     pub(crate) safe fn cudaSetDeviceFlags(flags: u32) -> i32;
     pub(crate) safe fn cudaGetLastError() -> i32;
-    pub(crate) safe fn atexit(func: extern "C" fn()) -> i32;
 }
 
 // Handle- and pointer-consuming FFI entrypoints stay private behind sound Rust wrappers.
@@ -111,6 +102,14 @@ extern "C" {
     fn free(ptr: Addr);
     fn __cxa_demangle(name: Sym, buf: Opt, len: Opt<usize>, status: Opt<i32>) -> Opt<c_char>;
 }
+#[cfg(all(
+    target_os = "linux",
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
+extern "C" {
+    fn cuEventRecord(event: usize, stream: usize) -> i32;
+    fn cudaStreamIsCapturing(stream: usize, status: &mut i32) -> i32;
+}
 // Teardown-only driver/runtime symbols are omitted in CPU unit tests (which do not link CUDA).
 #[cfg(any(not(test), native))]
 extern "C" {
@@ -134,10 +133,6 @@ pub(crate) fn output<T: Default>(query: impl FnOnce(&mut T) -> i32) -> Option<T>
     let mut value = T::default();
     (query(&mut value) == 0).then_some(value)
 }
-pub(crate) fn query<T: Default>(call: extern "C" fn(&mut T) -> i32) -> Option<T> {
-    let mut value = T::default();
-    (call(&mut value) == 0).then_some(value)
-}
 fn handle(call: impl FnOnce(&mut usize) -> i32) -> Option<usize> {
     output(call).filter(|&val| val != 0)
 }
@@ -145,10 +140,6 @@ pub(crate) fn log(level: i32, text: &str) {
     log_emit(level, text.as_bytes());
 }
 
-// Runtime config and SHM slab header accessors stay inside the FFI boundary.
-pub(crate) fn with_config<R>(read: impl FnOnce(&RuntimeConfig) -> R) -> R {
-    read(unsafe { &*config_ptr() })
-}
 pub(crate) trait ShmHeader {}
 impl ShmHeader for maps::Map {}
 impl ShmHeader for maps::RingHeader {}
@@ -171,32 +162,28 @@ unsafe fn sym<T: Copy>(scope: usize, name: &CStr) -> Option<T> {
     const { assert!(size_of::<T>() == size_of::<usize>()) };
     NonZeroUsize::new(sym_addr(scope, name)).map(|addr| unsafe { transmute_copy(&addr) })
 }
-// Visit loaded shared objects under the loader lock; returning `true` stops iteration.
-pub(crate) fn for_each_module<F: FnMut(&host::Module, &CStr) -> bool>(mut cb: F) {
-    extern "C" fn visit<F: FnMut(&host::Module, &CStr) -> bool>(
-        item: &host::Module,
+pub(crate) fn for_each_module<F: FnMut(&ElfModule, &CStr) -> bool>(mut cb: F) {
+    extern "C" fn visit<F: FnMut(&ElfModule, &CStr) -> bool>(
+        item: &ElfModule,
         _: usize,
         data: Addr,
     ) -> i32 {
-        // The loader supplies a NUL-terminated name or a null/empty main image.
         let path = unsafe { item.name.as_ref().map(|_| CStr::from_ptr(item.name)) }.unwrap_or(c"");
         i32::from(unsafe { &mut *data.cast::<F>() }(item, path))
     }
-    unsafe { host::dl_iterate_phdr(visit::<F>, NonNull::from(&mut cb).as_ptr().cast()) };
+    unsafe { dl_iterate_phdr(visit::<F>, NonNull::from(&mut cb).as_ptr().cast()) };
 }
-// Copy loader-owned storage before taking the runtime lock.
 pub(crate) fn dynamic_symbol(addr: usize) -> Option<CString> {
-    let (raw, mut info) = (addr as Addr, host::DlInfo::default());
-    // dladdr fills info and owns the returned NUL-terminated name.
-    let ok = addr != 0 && unsafe { host::dladdr(raw, &mut info) } != 0;
-    return_if!(!ok || info.addr != raw || info.name.is_null(), None);
-    let name = unsafe { CStr::from_ptr(info.name) };
+    let (raw, mut info) = (addr as Addr, DlInfo::default());
+    let ok = addr != 0 && unsafe { dladdr(raw, &mut info) } != 0;
+    let name = (ok && info.addr == raw && !info.name.is_null())
+        .then(|| unsafe { CStr::from_ptr(info.name) })?;
     (!name.is_empty()).then(|| name.to_owned())
 }
 // __cxa_demangle returns a malloc-owned string.
 pub(crate) fn demangle(name: &CStr) -> Option<CString> {
     let raw = unsafe { __cxa_demangle(cstr(name), None, None, None) }?;
-    let _free = OnDrop(|| unsafe { free(raw.as_ptr().cast()) });
+    let _free = DropGuard::new(raw, |raw| unsafe { free(raw.as_ptr().cast()) });
     Some(unsafe { CStr::from_ptr(raw.as_ptr()) }.to_owned())
 }
 
@@ -222,7 +209,7 @@ fn driver_dev_ptr(host: usize) -> u64 {
 pub(crate) struct CudaCtx(usize);
 impl CudaCtx {
     pub(crate) fn current() -> Option<Self> {
-        query(cuCtxGetCurrent).filter(|&val| val != 0).map(Self)
+        handle(|out| cuCtxGetCurrent(out)).map(Self)
     }
     pub(crate) fn open(dev: i32, primary: bool) -> Option<Self> {
         handle(|out| match primary {
@@ -236,7 +223,7 @@ impl CudaCtx {
     }
     pub(crate) fn push(self) -> Option<impl Drop> {
         let ok = unsafe { cuCtxPushCurrent_v2(self.0) == 0 };
-        ok.then(|| OnDrop(|| _ = cuCtxPopCurrent_v2(&mut 0)))
+        ok.then(|| DropGuard::new((), |()| _ = cuCtxPopCurrent_v2(&mut 0)))
     }
 }
 
@@ -298,23 +285,26 @@ impl KernelMap {
     // Own the newly opened fd before any fallible query; read-only fds fall back to syscalls.
     pub(crate) fn open(id: u32, size: usize, count: usize) -> Result<Self, i32> {
         let raw = bpf_syscall(14, &mut [u64::from(id), 0]);
-        return_if!(raw < 0, Err(raw));
-        let (fd, mut info) = (unsafe { OwnedFd::from_raw_fd(raw) }, [0u32; 6]);
+        let fd = unsafe { OwnedFd::from_raw(raw) }.ok_or(raw)?;
+        let mut info = [0u32; 6];
         let mut req = [u64::from(raw as u32) | (24 << 32), info.as_mut_ptr() as u64];
         let rc = bpf_syscall(15, &mut req);
         let ok = rc >= 0 && info[2] == 4 && info[3] as usize == size && info[4] as usize == count;
         return_if!(!ok, Err(if rc < 0 { rc } else { -22 }));
-        let bytes = (|| {
-            let step = size.checked_next_multiple_of(8)?.checked_mul(count)?;
-            step.checked_next_multiple_of(getpagesize() as usize)
-        })()
-        .ok_or(-7)?;
-        let map = unsafe { MappedRegion::map(0, bytes, 3, 1, fd.as_raw_fd()) };
+        let bytes = size
+            .checked_next_multiple_of(8)
+            .and_then(|step| step.checked_mul(count));
+        let page = getpagesize() as usize;
+        let bytes = bytes
+            .and_then(|tot| tot.checked_next_multiple_of(page))
+            .ok_or(-7)?;
+        let map = MappedRegion::shared(&fd, bytes, PROT_READ | PROT_WRITE, 0).ok();
         Ok(Self(fd, map.map(|region| (region, bytes)), OnceLock::new()))
     }
     #[cfg(test)]
-    pub(crate) fn from_fd_for_test(fd: OwnedFd, len: usize) -> Option<(Self, usize)> {
-        let map = unsafe { MappedRegion::map(0, len, 3, 1, fd.as_raw_fd()) }?;
+    pub(crate) fn from_fd_for_test(fd: std::os::fd::OwnedFd, len: usize) -> Option<(Self, usize)> {
+        let fd = unsafe { OwnedFd::from_raw(std::os::fd::IntoRawFd::into_raw_fd(fd)) }?;
+        let map = MappedRegion::shared(&fd, len, PROT_READ | PROT_WRITE, 0).ok()?;
         let base = map.as_ptr() as usize;
         Some((Self(fd, Some((map, len)), OnceLock::new()), base))
     }
@@ -334,9 +324,9 @@ impl KernelMap {
             return_if!(off.checked_add(size).is_none_or(|end| end > *len), Err(-22));
             let slot = unsafe { from_raw_parts(map.as_ptr().wrapping_add(off).cast(), size) };
             if let MapOp::Update(Some(src), _) = op {
-                maps::atomic_write(slot, Some(src.get(..size).ok_or(-22)?));
+                sys::store_bytes(slot, Some(src.get(..size).ok_or(-22)?));
             } else if matches!(op, MapOp::Delete) {
-                maps::atomic_write(slot, None);
+                sys::store_bytes(slot, None);
             }
             return Ok(slot);
         }
@@ -348,7 +338,7 @@ impl KernelMap {
             _ => return Err(-22),
         };
         let key = NonNull::from(&idx).as_ptr() as u64;
-        let mut req = [self.0.as_raw_fd() as u32 as u64, key, val, flags];
+        let mut req = [self.0.as_raw() as u32 as u64, key, val, flags];
         let rc = bpf_syscall(cmd, &mut req);
         (rc >= 0).then_some(dst).ok_or(i64::from(rc))
     }
@@ -358,20 +348,20 @@ impl KernelMap {
 struct GdrLib {
     _lib: DlHandle,
     open: extern "C" fn() -> usize,
-    close: GdrClose,
-    pin: GdrPin,
-    pin_v2: Option<GdrPinV2>,
-    unpin: GdrUnpin,
-    map: GdrMap,
-    unmap: GdrUnmap,
-    info: GdrGetInfo,
-    copy: GdrCopy,
+    close: unsafe extern "C" fn(usize) -> i32,
+    pin: unsafe extern "C" fn(usize, u64, usize, u64, u32, &mut usize) -> i32,
+    pin_v2: Option<unsafe extern "C" fn(usize, u64, usize, u32, &mut usize) -> i32>,
+    unpin: unsafe extern "C" fn(usize, usize) -> i32,
+    map: unsafe extern "C" fn(usize, usize, &mut usize, usize) -> i32,
+    unmap: unsafe extern "C" fn(usize, usize, usize, usize) -> i32,
+    info: unsafe extern "C" fn(usize, usize, &mut [u64; 6]) -> i32,
+    copy: unsafe extern "C" fn(usize, Buf, usize, usize) -> i32,
 }
 // Zero-initialized `.bss` cache for the optional `libgdrapi` shared library.
 static GDR_LIB: OnceLock<Option<GdrLib>> = OnceLock::new();
 fn gdr_lib() -> Option<&'static GdrLib> {
     let load = |path| {
-        let lib = unsafe { DlHandle::open(path, 1) }?;
+        let lib = unsafe { DlHandle::open(path, RTLD_LAZY) }?;
         let raw = lib.as_raw() as usize;
         // SAFETY: `libgdrapi` exports match `gdrapi.h` while `_lib` stays loaded.
         Some(GdrLib {
@@ -452,9 +442,7 @@ pub(crate) fn shm_pin(register: bool) -> Option<usize> {
     (0..len)
         .step_by(4096)
         .for_each(|off| _ = unsafe { base.add(off).read_volatile() });
-    if cudaSetDeviceFlags(8) == 708 {
-        cudaGetLastError();
-    }
+    (cudaSetDeviceFlags(8) == 708).then(|| cudaGetLastError());
     let ok = unsafe { cudaHostRegister(addr, len, 3) == 0 };
     ok.then(|| host_dev_ptr(addr) as usize)
         .or_else(|| (cudaGetLastError(), None).1)
@@ -463,15 +451,6 @@ pub(crate) fn slice_device_ptr(storage: &[AtomicU8], translate: bool) -> u64 {
     let addr = storage.as_ptr() as usize;
     return_if!(translate, driver_dev_ptr(addr));
     addr as u64
-}
-pub(crate) fn map_op(op: i32, fd: i32, key: &[AtomicU8], val: &[AtomicU8], flags: u64) -> u64 {
-    let (kp, raw) = (key.as_ptr().cast(), val.as_ptr().cast_mut().cast());
-    let vp = [without_provenance_mut(0), raw][usize::from(op == 2)];
-    match op {
-        1 => unsafe { map_lookup(fd, kp, i32::MIN, &mut 0) as u64 },
-        2 | 3 => unsafe { map_apply(fd, (op - 1) as u32, kp, vp, flags, false) as u64 },
-        _ => 0,
-    }
 }
 pub(crate) fn is_device_ptr(addr: u64) -> bool {
     let mut ty = 0u32;
@@ -505,7 +484,8 @@ impl Module {
     pub(crate) fn load(image: &[u8], mailbox: usize, maps: &[maps::Info]) -> Option<Self> {
         return_if!(image.is_empty(), None);
         // Copy only the extent exported by the loaded module.
-        let Some(raw) = handle(|out| unsafe { cuModuleLoadData(out, ptr(image)) }) else {
+        let loaded = handle(|out| unsafe { cuModuleLoadData(out, ptr(image)) });
+        let Some(raw) = loaded else {
             return (log(4, "Cannot load patched CUDA module"), None).1;
         };
         let module = Self(raw);
@@ -569,11 +549,6 @@ pub(crate) mod hook {
         unsafe { with_exposed_provenance::<usize>(addr).read_unaligned() }
     }
 
-    extern "C" {
-        fn cudaStreamIsCapturing(stream: usize, status: &mut i32) -> i32;
-        fn cuEventRecord(event: usize, stream: usize) -> i32;
-    }
-
     type GetNameFn = unsafe extern "C" fn(&mut Option<NonNull<c_char>>, usize) -> i32;
     type GraphAddFn = unsafe extern "C" fn(usize, usize, usize, usize, NonNull<()>) -> i32;
     type GraphExecSetFn = unsafe extern "C" fn(usize, usize, NonNull<()>) -> i32;
@@ -598,7 +573,8 @@ pub(crate) mod hook {
     ) -> Option<Vec<Hook<H, (&'static CStr, u8)>>> {
         // Keep global exports available through detach, including rollback.
         CUDA_SYMS.get_or_init(|| {
-            std::mem::forget(unsafe { DlHandle::open(c"libcuda.so.1", 0x102) });
+            let fl = RTLD_NOW | RTLD_GLOBAL;
+            std::mem::forget(unsafe { DlHandle::open(c"libcuda.so.1", fl) });
             [c"cuFuncGetName", c"cuKernelGetName"].map(|sym_nm| unsafe { sym(0, sym_nm) })
         });
         let mut hooks = Vec::new();
@@ -609,8 +585,7 @@ pub(crate) mod hook {
                 // Fall back to already-loaded RTLD_LOCAL objects (e.g. Python CUDA extensions).
                 for_each_module(|_, path| {
                     return_if!(path.is_empty(), false);
-                    // RTLD_LAZY (1) | RTLD_NOLOAD (4) borrows an already-loaded object.
-                    addr = unsafe { DlHandle::open(path, 5) }
+                    addr = unsafe { DlHandle::open(path, RTLD_LAZY | RTLD_NOLOAD) }
                         .map_or(0, |dl| sym_addr(dl.as_raw() as usize, name));
                     addr != 0
                 });
@@ -618,7 +593,8 @@ pub(crate) mod hook {
             if addr != 0 {
                 let mut cfg = HookConfig::default();
                 (cfg.entry, cfg.leave, cfg.flags) = (true, matches!(kind, 0 | 6..=8), IH_LIVE);
-                match unsafe { Hook::attach(addr, spec, cfg) } {
+                let res = unsafe { Hook::attach(addr, spec, cfg) };
+                match res {
                     Ok(item) => hooks.push(item),
                     // Duplicate target aliases (e.g. _ptsz) return -EEXIST (-17).
                     Err((part, rc)) => {
@@ -662,10 +638,8 @@ pub(crate) mod hook {
         return_if!(cap.flatten().is_some_and(|val| val != 0), None);
         let rc = launch_raw(resolve(&query_name)?, dims, stream, args, extra);
         let ev = (rc == 0)
-            .then(|| handle(|out| cuEventCreate(out, 2)))
-            .flatten();
-        let ev = ev
-            .map(Event)
+            .then(|| handle(|out| cuEventCreate(out, 2)).map(Event))
+            .flatten()
             .filter(|ev| unsafe { cuEventRecord(ev.0, stream) == 0 });
         Some((rc, stream, ev))
     }
@@ -707,13 +681,14 @@ pub(crate) fn compile_cubin(source: &[u8], sm: &str, optimize: bool) -> Option<V
     let arch = CString::new(format!("--gpu-name={sm}")).ok()?;
     let args = [cstr(&arch), cstr(c"--verbose"), cstr(c"-O3")];
     let comp = handle(|out| unsafe { nvPTXCompilerCreate(out, source.len(), ptr(source)) })?;
-    let _drop = OnDrop(|| _ = unsafe { nvPTXCompilerDestroy(&mut { comp }) });
+    let _drop = DropGuard::new((), |()| _ = unsafe { nvPTXCompilerDestroy(&mut { comp }) });
     let read = |sz: SizeFn, rd: ReadFn| {
         let mut buf = vec![0; output(|out| unsafe { sz(comp, out) }).filter(|&len| len != 0)?];
         (unsafe { rd(comp, NonNull::from(buf.as_mut_slice()).cast()) } == 0).then_some(buf)
     };
     let get_sz = nvPTXCompilerGetCompiledProgramSize;
-    if unsafe { nvPTXCompilerCompile(comp, 2 + i32::from(optimize), ptr(&args)) } == 0 {
+    let compiled = unsafe { nvPTXCompilerCompile(comp, 2 + i32::from(optimize), ptr(&args)) } == 0;
+    if compiled {
         let bin = read(get_sz, nvPTXCompilerGetCompiledProgram);
         return_if!(bin.is_some(), bin);
     }
@@ -735,7 +710,8 @@ pub(crate) fn run_pass(id: usize, ptx: &str, sym: &str, code: &[u64]) -> Option<
     let dst = Some(NonNull::from(&mut out).cast());
     let (sp, kp, wp) = (ptr(ptx.as_bytes()), ptr(sym.as_bytes()), ptr(code));
     let (sl, kl, wl) = (ptx.len(), sym.len(), code.len());
-    match unsafe { ptx_pass(id, sp, sl, kp, kl, wp, wl, dst, receive) } {
+    let rc = unsafe { ptx_pass(id, sp, sl, kp, kl, wp, wl, dst, receive) };
+    match rc {
         1 => Some(Some(out)),
         0 => Some(None),
         _ => None,
