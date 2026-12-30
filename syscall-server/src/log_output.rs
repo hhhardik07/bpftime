@@ -20,6 +20,7 @@ pub struct Output<const N: usize> {
     kind: u32,
     standalone: bool,
     minimum: i32,
+    raw: bool,
     staged: usize,
     batch: [LogRecord; N],
 }
@@ -37,6 +38,7 @@ impl<const N: usize> Output<N> {
         kind: 0,
         standalone: false,
         minimum: 0,
+        raw: true,
         staged: 0,
         batch: [LogRecord::EMPTY; N],
     };
@@ -126,7 +128,7 @@ impl<const N: usize> Output<N> {
             // Both the startup writer and LogRing::drain bound the record length.
             let data = &r.data[..r.len as usize];
             let bytes = match r.level {
-                ..0 => data,
+                ..0 if self.raw => data,
                 level if (minimum..LOG_LEVELS.len() as i32).contains(&level) => {
                     let label = LOG_LEVELS[level as usize].as_bytes();
                     // A bounded record plus the longest label fits in line.
@@ -191,8 +193,20 @@ pub(super) fn setup_from_env(standalone: bool) -> i32 {
     env(c"BPFTIME_LOG_OUTPUT", |value| {
         let def = option_env!("DEFAULT_LOGGER_OUTPUT_PATH").unwrap_or("");
         let target = value.unwrap_or(def.as_bytes());
-        let level = log_level(target == b"console");
+        // With no log destination configured, the syscall server still prints
+        // warning and error diagnostics so attach failures (e.g. dropped
+        // handlers) are visible without BPFTIME_LOG_OUTPUT. Info, debug and
+        // raw bpf_trace_printk output stay silent.
+        let default_warning = target.is_empty() && !standalone;
+        let (target, level) = if default_warning {
+            (&b"console"[..], log_level(false).max(3))
+        } else {
+            (target, log_level(target == b"console"))
+        };
         setup(target, level, standalone);
+        if default_warning {
+            with_output(|out| out.raw = false);
+        }
         return_if!(!ENABLED.load(Acquire), 6);
         level
     })
@@ -206,6 +220,7 @@ pub(super) fn setup(target: &[u8], minimum: i32, standalone: bool) {
     with_output(|out| {
         out.disable();
         (out.staged, out.kind, out.standalone, out.minimum) = (0, 0, standalone, minimum);
+        out.raw = true;
         let enabled = out.setup(target).is_some();
         ENABLED.store(enabled, Release);
         (enabled && standalone).then(|| atexit(finish));
@@ -222,6 +237,40 @@ mod tests {
         os::unix::{io::AsRawFd, net::UnixStream},
         vec,
     };
+    #[test]
+    fn default_env_surfaces_dropped_handlers() {
+        isolated(&["dropped-handlers"], |_| unsafe {
+            let (reader, writer) = std::io::pipe().unwrap();
+            assert_eq!(dup2(writer.as_raw_fd(), 2), 2);
+
+            let _ = initialize_global_shm(0, false);
+            setup_from_env(false);
+            assert!(ENABLED.load(Acquire));
+
+            // Info and raw bpf_trace_printk output stay hidden by default.
+            message(2, b"info hidden");
+            message(-1, b"raw hidden");
+
+            // One custom event with no attach backend fails to instantiate,
+            // the same failure path as a full verihook registry.
+            let ctx = create_context();
+            assert!(custom_event(-1, 9999, c"missing") >= 0);
+            assert_eq!(ctx_run(ctx, 0, -1), 1);
+            drain(false);
+
+            drop(writer);
+            assert_eq!(dup2(1, 2), 2);
+            let output = std::io::read_to_string(reader).unwrap();
+            assert!(
+                output.starts_with("[warning] bpftime: 1 handler(s) could not be instantiated: "),
+                "{output:?}"
+            );
+            assert!(!output.contains("info hidden"), "{output:?}");
+            assert!(!output.contains("raw hidden"), "{output:?}");
+            assert_eq!(close_context(ctx), 0);
+        });
+    }
+
     #[test]
     fn console() {
         let cases = ["full", "active", "busy", "pipe", "socket"];
@@ -327,5 +376,38 @@ mod tests {
                 fs::remove_file(path).unwrap();
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod default_output_tests {
+    use super::*;
+
+    #[test]
+    fn unset_log_output_defaults_to_warnings_only() {
+        let keys = ["BPFTIME_LOG_OUTPUT", "SPDLOG_LEVEL", "BPFTIME_LOG_LEVEL"];
+        let previous = keys.map(std::env::var_os);
+        for key in keys {
+            std::env::remove_var(key);
+        }
+
+        let level = setup_from_env(false);
+        let (minimum, raw) = {
+            let mut state = (0, false);
+            with_output(|out| state = (out.minimum, out.raw));
+            state
+        };
+
+        for (key, value) in keys.into_iter().zip(previous) {
+            match value {
+                Some(value) => std::env::set_var(key, value),
+                None => std::env::remove_var(key),
+            }
+        }
+        setup(b"", 0, false);
+
+        assert_eq!(level, 3);
+        assert_eq!(minimum, 3);
+        assert!(!raw);
     }
 }
